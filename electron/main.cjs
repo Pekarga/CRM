@@ -1,0 +1,90 @@
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { Store } = require('./store.cjs');
+
+// French date pickers and number formats whatever the system language.
+app.commandLine.appendSwitch('lang', 'fr-FR');
+
+let store;
+let win;
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1360,
+    height: 880,
+    minWidth: 980,
+    minHeight: 640,
+    title: 'AeroDesk',
+    backgroundColor: '#f2ece2',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+  win.setMenuBarVisibility(false);
+  if (process.env.VITE_DEV_SERVER_URL) win.loadURL(process.env.VITE_DEV_SERVER_URL);
+  else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  // Links open in the normal browser, never inside the app.
+  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+}
+
+app.whenReady().then(() => {
+  store = new Store(app.getPath('userData'));
+
+  ipcMain.handle('db:all', () => store.all());
+  ipcMain.handle('db:upsert', (_e, collection, item) => store.upsert(collection, item));
+  ipcMain.handle('db:remove', (_e, collection, id) => store.remove(collection, id));
+  ipcMain.handle('db:settings', (_e, patch) => store.setSettings(patch));
+  ipcMain.handle('db:nextNumber', (_e, kind) => store.nextNumber(kind));
+  ipcMain.handle('db:replaceAll', (_e, data) => store.replaceAll(data));
+  ipcMain.handle('app:dataFolder', () => { shell.openPath(store.dir); return store.dir; });
+
+  ipcMain.handle('db:export', async () => {
+    const { canceled, filePath } = await dialog.showSaveDialog(win, {
+      title: 'Exporter une sauvegarde',
+      defaultPath: `aerodesk-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`,
+      filters: [{ name: 'Sauvegarde AeroDesk', extensions: ['json'] }]
+    });
+    if (canceled || !filePath) return null;
+    fs.writeFileSync(filePath, JSON.stringify(store.all(), null, 2));
+    return filePath;
+  });
+
+  ipcMain.handle('db:import', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      title: 'Restaurer une sauvegarde',
+      filters: [{ name: 'Sauvegarde AeroDesk', extensions: ['json'] }],
+      properties: ['openFile']
+    });
+    if (canceled || !filePaths.length) return null;
+    return store.replaceAll(JSON.parse(fs.readFileSync(filePaths[0], 'utf8')));
+  });
+
+  // Renders the quote HTML in a hidden window and saves it as a PDF.
+  ipcMain.handle('pdf:save', async (_e, html, fileName) => {
+    const { canceled, filePath } = await dialog.showSaveDialog(win, {
+      title: 'Enregistrer le devis en PDF',
+      defaultPath: fileName,
+      filters: [{ name: 'PDF', extensions: ['pdf'] }]
+    });
+    if (canceled || !filePath) return null;
+    const pdfWin = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false } });
+    try {
+      await pdfWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+      const pdf = await pdfWin.webContents.printToPDF({ pageSize: 'A4', printBackground: true, margins: { marginType: 'default' } });
+      fs.writeFileSync(filePath, pdf);
+    } finally {
+      pdfWin.destroy();
+    }
+    shell.openPath(filePath);
+    return filePath;
+  });
+
+  createWindow();
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+});
+
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

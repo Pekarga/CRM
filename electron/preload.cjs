@@ -1,0 +1,14 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('aerodesk', {
+  all: () => ipcRenderer.invoke('db:all'),
+  upsert: (collection, item) => ipcRenderer.invoke('db:upsert', collection, item),
+  remove: (collection, id) => ipcRenderer.invoke('db:remove', collection, id),
+  settings: patch => ipcRenderer.invoke('db:settings', patch),
+  nextNumber: kind => ipcRenderer.invoke('db:nextNumber', kind),
+  replaceAll: data => ipcRenderer.invoke('db:replaceAll', data),
+  exportData: () => ipcRenderer.invoke('db:export'),
+  importData: () => ipcRenderer.invoke('db:import'),
+  openDataFolder: () => ipcRenderer.invoke('app:dataFolder'),
+  savePdf: (html, fileName) => ipcRenderer.invoke('pdf:save', html, fileName)
+});

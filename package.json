@@ -1,0 +1,38 @@
+{
+  "name": "aerodesk",
+  "productName": "AeroDesk",
+  "version": "0.1.0",
+  "description": "CRM de bureau pour l'aviation d'affaires : courtage, exploitation et vente d'appareils.",
+  "author": "ABDEL",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "vite build && electron .",
+    "test": "node --test tests/*.test.mjs tests/*.test.cjs",
+    "dist": "vite build && electron-builder",
+    "dist:win": "vite build && electron-builder --win",
+    "dist:mac": "vite build && electron-builder --mac"
+  },
+  "dependencies": {
+    "react": "19.1.10",
+    "react-dom": "19.1.10"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.3.0",
+    "electron": "45.3.2",
+    "electron-builder": "26.18.1",
+    "vite": "8.3.8"
+  },
+  "build": {
+    "appId": "com.aerodesk.crm",
+    "productName": "AeroDesk",
+    "files": ["dist/**", "electron/**", "package.json"],
+    "directories": { "output": "release", "buildResources": "build" },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "shortcutName": "AeroDesk" },
+    "mac": { "target": [{ "target": "dmg", "arch": ["universal"] }], "category": "public.app-category.business", "identity": null },
+    "publish": null
+  }
+}

@@ -1,0 +1,53 @@
+import { useState } from 'react';
+import { useApp } from '../App.jsx';
+import { api, isDesktop } from '../lib/api.js';
+import { XOF_PER_EUR } from '../lib/domain.js';
+import { Head, ConfirmButton } from '../components/ui.jsx';
+import { buildSample } from '../lib/sample.js';
+
+export default function Settings() {
+  const { data, setSettings, replaceAll, reload, notify } = useApp();
+  const [company, setCompany] = useState(data.settings.company);
+  const [usd, setUsd] = useState(data.settings.rates.USD);
+  const set = (k, v) => setCompany(c => ({ ...c, [k]: v }));
+  const empty = { ...data, clients: [], aircraft: [], deals: [], flights: [], crew: [], quotes: [], invoices: [], settings: { ...data.settings, counters: { quote: 0, invoice: 0 } } };
+
+  return (
+    <>
+      <Head title="Réglages" />
+      <div className="grid">
+        <section className="panel"><h2>Votre société (en-tête des devis PDF)</h2>
+          <div className="form">
+            <label>Nom<input value={company.name} onChange={e => set('name', e.target.value)} /></label>
+            <label>Téléphone<input value={company.phone} onChange={e => set('phone', e.target.value)} /></label>
+            <label className="full">Adresse<input value={company.address} onChange={e => set('address', e.target.value)} /></label>
+            <label className="full">E-mail<input value={company.email} onChange={e => set('email', e.target.value)} /></label>
+            <label className="full">Conditions en pied de devis<textarea value={company.footer} onChange={e => set('footer', e.target.value)} /></label>
+          </div>
+          <div className="acts"><button className="btn" onClick={async () => { await setSettings({ company }); notify('Société enregistrée.'); }}>Enregistrer</button></div>
+        </section>
+        <section className="panel"><h2>Devises</h2>
+          <div className="form">
+            <label>1 € en dollars US<input type="number" step="0.0001" value={usd} onChange={e => setUsd(e.target.value)} /></label>
+            <label>1 € en francs CFA<input value={XOF_PER_EUR.toLocaleString('fr-FR')} disabled /><span className="sub">Parité fixe de l'euro.</span></label>
+          </div>
+          <p className="sub">Chaque devis, facture et affaire garde sa propre devise. Le taux ne sert qu'à convertir les totaux affichés (choix €, $ ou FCFA en haut à droite).</p>
+          <div className="acts"><button className="btn" onClick={async () => { const n = Number(usd); if (!(n > 0)) return notify('Taux invalide.'); await setSettings({ rates: { ...data.settings.rates, USD: n } }); notify('Taux enregistré.'); }}>Enregistrer le taux</button></div>
+        </section>
+        <section className="panel"><h2>Données et sauvegardes</h2>
+          <p className="sub">Vos données restent sur cet ordinateur. Une copie datée est gardée chaque jour (14 derniers jours) dans le dossier des données.</p>
+          <div className="acts">
+            <button className="btn ghost" disabled={!isDesktop} onClick={async () => { const p = await api.exportData(); if (p) notify('Sauvegarde exportée : ' + p); }}>Exporter une sauvegarde</button>
+            <button className="btn ghost" disabled={!isDesktop} onClick={async () => { const d = await api.importData(); if (d) { await reload(); notify('Sauvegarde restaurée.'); } }}>Restaurer une sauvegarde</button>
+            <button className="btn ghost" disabled={!isDesktop} onClick={() => api.openDataFolder()}>Ouvrir le dossier des données</button>
+          </div>
+          <div className="acts">
+            <button className="btn ghost" onClick={async () => { await replaceAll(buildSample(data.settings)); notify("Données d'exemple chargées."); }}>Charger les données d'exemple</button>
+            <ConfirmButton onConfirm={async () => { await replaceAll(empty); notify('Toutes les données ont été effacées.'); }}>Tout effacer</ConfirmButton>
+          </div>
+          <p className="sub">Charger l'exemple ou tout effacer remplace les données actuelles. Exportez une sauvegarde avant.</p>
+        </section>
+      </div>
+    </>
+  );
+}

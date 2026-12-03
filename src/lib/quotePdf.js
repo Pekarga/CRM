@@ -1,0 +1,36 @@
+import { formatMoney, formatDate, quoteTotal, addDays } from './domain.js';
+
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Self-contained A4 page; the main process turns it into a PDF.
+export function quoteHtml(q, { client, company }) {
+  const m = v => esc(formatMoney(v, q.currency, { compact: false }));
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(q.number)}</title><style>
+  @page{size:A4;margin:18mm}
+  body{font:11pt/1.5 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:#1c1b19;margin:0}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2.5pt solid #1f4d45;padding-bottom:12pt;margin-bottom:18pt}
+  h1{font-size:24pt;margin:0;letter-spacing:-.02em}.muted{color:#6f685e;font-size:9.5pt}
+  .co{text-align:right}.co b{font-size:13pt}
+  .meta{display:grid;grid-template-columns:1fr 1fr;gap:10pt 24pt;margin-bottom:18pt}
+  .meta div span{display:block;color:#6f685e;font-size:9pt}
+  table{width:100%;border-collapse:collapse}td,th{padding:7pt 4pt;border-bottom:.6pt solid #ddd6ca;text-align:left}
+  th{font-size:9pt;color:#6f685e;font-weight:500}td.n,th.n{text-align:right;white-space:nowrap}
+  tr.tot td{font-size:13pt;font-weight:700;border-top:1.5pt solid #1c1b19;border-bottom:0}
+  .foot{margin-top:20pt;font-size:9.5pt;color:#4a453e;white-space:pre-line}
+  .sign{margin-top:28pt;display:grid;grid-template-columns:1fr 1fr;gap:24pt;font-size:9.5pt}.sign div{border-top:.6pt solid #999;padding-top:6pt}
+  </style></head><body>
+  <div class="top"><div><h1>Devis</h1><div class="muted">N° ${esc(q.number)} · émis le ${esc(formatDate(q.date, true))} · valable jusqu'au ${esc(formatDate(addDays(q.date, Number(q.validityDays) || 7), true))}</div></div>
+  <div class="co"><b>${esc(company.name)}</b><div class="muted">${esc(company.address)}<br>${esc(company.phone)} ${esc(company.email)}</div></div></div>
+  <div class="meta">
+   <div><span>Client</span><b>${esc(client?.name)}</b>${client?.contactName ? `<br>${esc(client.contactName)}` : ''}${client?.city ? `<br>${esc(client.city)}` : ''}</div>
+   <div><span>Vol</span><b>${esc(q.route)}</b></div>
+   <div><span>Date prévue</span>${esc(formatDate(q.flightDate, true))}</div>
+   <div><span>Appareil · passagers</span>${esc(q.aircraftLabel)}${q.passengers ? ` · ${esc(q.passengers)} pax` : ''}</div>
+  </div>
+  <table><thead><tr><th>Désignation</th><th class="n">Montant</th></tr></thead><tbody>
+  ${(q.lines || []).map(l => `<tr><td>${esc(l.label)}</td><td class="n">${m(l.amount)}</td></tr>`).join('')}
+  <tr class="tot"><td>Total (${esc(q.currency)})</td><td class="n">${m(quoteTotal(q))}</td></tr></tbody></table>
+  <div class="foot">${esc(q.notes || '')}${q.notes ? '\n\n' : ''}${esc(company.footer)}</div>
+  <div class="sign"><div>Bon pour accord, date et signature du client</div><div>Pour ${esc(company.name)}</div></div>
+  </body></html>`;
+}

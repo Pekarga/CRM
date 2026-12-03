@@ -1,0 +1,107 @@
+import { useEffect, useRef, useState } from 'react';
+import { useApp } from '../App.jsx';
+import { CURRENCIES, invoiceStatus, invoiceAgeBucket, monthKeys, monthLabel, quoteTotal, formatDate, today, addDays } from '../lib/domain.js';
+import { Head, HBar, FormModal } from '../components/ui.jsx';
+import { QuoteEditor, exportQuotePdf } from '../components/Quote.jsx';
+import { api } from '../lib/api.js';
+
+const ST_CLASS = { 'Payée': 'paid', 'À venir': 'due', 'En retard': 'late' };
+
+function CashChart({ months, collected, invoiced, cur, money }) {
+  const ref = useRef(null);
+  const [size, setSize] = useState({ w: 600, h: 230 });
+  useEffect(() => {
+    const ro = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  const { w: W, h: H } = size, l = 64, r = 14, t = 12, b = 26;
+  const mx = Math.max(1, ...collected, ...invoiced) * 1.1;
+  const X = i => l + i * (W - l - r) / (months.length - 1), Y = v => t + (H - t - b) * (1 - v / mx);
+  const path = a => a.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
+  const ticks = [0, mx / 3, 2 * mx / 3];
+  return (
+    <div className="fig" ref={ref}><svg>
+      {ticks.map(v => <g key={v}><line x1={l} x2={W - r} y1={Y(v)} y2={Y(v)} stroke="var(--line)" /><text x={l - 6} y={Y(v) + 4} textAnchor="end">{money(v, cur)}</text></g>)}
+      {months.map((m, i) => <text key={m} x={X(i)} y={H - 6} textAnchor="middle">{monthLabel(m)}</text>)}
+      <path d={`${path(collected)}L${X(months.length - 1)} ${Y(0)}L${X(0)} ${Y(0)}Z`} fill="var(--s1)" opacity=".12" />
+      <path d={path(invoiced)} fill="none" stroke="var(--ink)" strokeWidth="1.5" strokeDasharray="5 4" />
+      <path d={path(collected)} fill="none" stroke="var(--s1)" strokeWidth="2.5" />
+    </svg></div>
+  );
+}
+
+export default function Finance() {
+  const { data, save, remove, money, inCur, cur, byId, notify } = useApp();
+  const [filter, setFilter] = useState('Toutes');
+  const [inv, setInv] = useState(null);
+  const [quote, setQuote] = useState(null);
+  const sum = list => list.reduce((s, i) => s + inCur(i.amount, i.currency), 0);
+  const withSt = data.invoices.map(i => ({ ...i, st: invoiceStatus(i) }));
+  const months = monthKeys(6);
+  const collected = months.map(m => sum(withSt.filter(i => i.paidDate?.startsWith(m))));
+  const invoiced = months.map(m => sum(withSt.filter(i => i.issueDate?.startsWith(m))));
+  const unpaid = withSt.filter(i => i.st !== 'Payée');
+  const buckets = [0, 1, 2, 3].map(b => sum(unpaid.filter(i => invoiceAgeBucket(i) === b)));
+  const list = withSt.filter(i => filter === 'Toutes' || i.st === filter).sort((a, b) => (b.issueDate || '').localeCompare(a.issueDate || ''));
+  const thisMonth = today().slice(0, 7);
+
+  const fields = [
+    { key: 'clientId', label: 'Client', type: 'select', required: true, blank: true, options: data.clients.map(c => ({ value: c.id, label: c.name })) },
+    { key: 'label', label: 'Objet (ex. Vol Paris – Genève du 12 déc.)' },
+    { key: 'amount', label: 'Montant', type: 'number', required: true },
+    { key: 'currency', label: 'Devise', type: 'select', options: Object.entries(CURRENCIES).map(([k, c]) => ({ value: k, label: `${c.label} (${c.symbol})` })) },
+    { key: 'issueDate', label: "Date d'émission", type: 'date', required: true },
+    { key: 'dueDate', label: 'Échéance', type: 'date', required: true },
+    { key: 'paidDate', label: 'Payée le (vide si non payée)', type: 'date' }
+  ];
+
+  return (
+    <>
+      <Head title="Finance" kpis={[
+        { value: money(sum(withSt.filter(i => i.paidDate?.startsWith(thisMonth))), cur), label: 'encaissé ce mois-ci' },
+        { value: money(sum(withSt.filter(i => i.st === 'À venir')), cur), label: 'à encaisser' },
+        { value: money(sum(withSt.filter(i => i.st === 'En retard')), cur), label: 'en retard', tag: withSt.filter(i => i.st === 'En retard').length || null }
+      ]} />
+      <div className="grid">
+        <section className="panel"><h2>Trésorerie sur 6 mois</h2><p className="sub" style={{ marginTop: -6 }}>Encaissé (trait plein) et facturé (pointillé)</p>
+          <CashChart months={months} collected={collected} invoiced={invoiced} cur={cur} money={money} /></section>
+        <section className="panel"><h2>Ancienneté des impayés</h2>
+          {['0–30 jours', '31–60 jours', '61–90 jours', 'Plus de 90 jours'].map((label, i) => <HBar key={label} label={label} value={buckets[i]} max={Math.max(...buckets)} color="var(--bad)" text={money(buckets[i], cur)} />)}
+          <p className="sub">Âge compté depuis la date d'émission de la facture.</p></section>
+      </div>
+      <div className="panel">
+        <div className="bar"><h2 style={{ margin: 0 }}>Factures</h2>
+          <div className="seg">{['Toutes', 'Payée', 'À venir', 'En retard'].map(s => <button key={s} aria-pressed={s === filter} onClick={() => setFilter(s)}>{s}</button>)}</div>
+          <span className="spacer" /><button className="btn" disabled={!data.clients.length} onClick={async () => setInv({ number: '', currency: data.settings.displayCurrency, issueDate: today(), dueDate: addDays(today(), 30) })}>+ Nouvelle facture</button></div>
+        <div className="scroll"><table>
+          <thead><tr><th>N°</th><th>Client</th><th>Objet</th><th>Échéance</th><th className="n">Montant</th><th>Statut</th><th /></tr></thead>
+          <tbody>{list.map(i => (
+            <tr key={i.id} className="click" onClick={() => setInv(i)}>
+              <td>{i.number}</td><td>{byId('clients', i.clientId)?.name}</td><td>{i.label}</td><td>{formatDate(i.dueDate, true)}</td>
+              <td className="n">{money(i.amount, i.currency)}{i.currency !== cur && <div className="sub">{new Intl.NumberFormat('fr-FR').format(i.amount)} {CURRENCIES[i.currency].symbol}</div>}</td>
+              <td><span className={'st ' + ST_CLASS[i.st]}>{i.st}</span></td>
+              <td>{!i.paidDate && <button className="btn ghost small" onClick={e => { e.stopPropagation(); save('invoices', { id: i.id, paidDate: today() }); notify('Facture marquée payée.'); }}>Marquer payée</button>}</td>
+            </tr>
+          ))}</tbody></table></div>
+        {list.length === 0 && <p className="sub">Aucune facture.</p>}
+      </div>
+      <div className="panel">
+        <div className="bar"><h2 style={{ margin: 0 }}>Devis</h2><span className="spacer" /><button className="btn" disabled={!data.clients.length} onClick={() => setQuote({ date: today(), validityDays: 7, currency: data.settings.displayCurrency, status: 'Brouillon', lines: [{ label: '', amount: '' }] })}>+ Nouveau devis</button></div>
+        <div className="scroll"><table>
+          <thead><tr><th>N°</th><th>Client</th><th>Trajet</th><th>Date</th><th className="n">Total</th><th>Statut</th><th /></tr></thead>
+          <tbody>{[...data.quotes].sort((a, b) => (b.number || '').localeCompare(a.number || '')).map(q => (
+            <tr key={q.id} className="click" onClick={() => setQuote(q)}>
+              <td>{q.number}</td><td>{byId('clients', q.clientId)?.name}</td><td>{q.route}</td><td>{formatDate(q.date, true)}</td>
+              <td className="n">{money(quoteTotal(q), q.currency)}</td><td>{q.status}</td>
+              <td><button className="btn ghost small" onClick={e => { e.stopPropagation(); exportQuotePdf(q, data, notify); }}>PDF</button></td>
+            </tr>
+          ))}</tbody></table></div>
+        {data.quotes.length === 0 && <p className="sub">Aucun devis. Créez-en un ici ou depuis une affaire du Pipeline.</p>}
+      </div>
+      {quote && <QuoteEditor initial={quote} onClose={() => setQuote(null)} />}
+      {inv && <FormModal title={inv.id ? `Facture ${inv.number}` : 'Nouvelle facture'} fields={fields} initial={inv} onClose={() => setInv(null)}
+        onSave={async v => save('invoices', { ...v, number: v.number || await api.nextNumber('invoice') })} onDelete={inv.id ? () => remove('invoices', inv.id) : null} />}
+    </>
+  );
+}

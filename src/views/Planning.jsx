@@ -1,0 +1,77 @@
+import { useState } from 'react';
+import { useApp } from '../App.jsx';
+import { FLIGHT_STATUS, flightConflicts, formatDate, today, addDays } from '../lib/domain.js';
+import { Head, FormModal, Empty } from '../components/ui.jsx';
+
+export function flightFields(data) {
+  return [
+    { key: 'date', label: 'Date', type: 'date', required: true },
+    { key: 'time', label: 'Heure de départ', type: 'time' },
+    { key: 'from', label: 'Départ (code OACI ou ville)', required: true },
+    { key: 'to', label: 'Arrivée (code OACI ou ville)', required: true },
+    { key: 'clientId', label: 'Client', type: 'select', blank: true, options: data.clients.map(c => ({ value: c.id, label: c.name })) },
+    { key: 'aircraftId', label: 'Appareil', type: 'select', blank: true, options: data.aircraft.filter(a => a.status !== 'Vendu').map(a => ({ value: a.id, label: `${a.registration} · ${a.type}` })) },
+    { key: 'blockHours', label: 'Temps de vol (heures)', type: 'number', hint: 'Compte dans les heures des 28 derniers jours de l’équipage.' },
+    { key: 'passengers', label: 'Passagers', type: 'number' },
+    { key: 'status', label: 'Statut', type: 'select', options: FLIGHT_STATUS },
+    { key: 'crewIds', label: 'Équipage', type: 'multi', options: data.crew.map(c => ({ value: c.id, label: `${c.name} (${c.role})` })),
+      hint: v => { const r = flightConflicts(v, data.flights); const names = r.crew.map(id => data.crew.find(c => c.id === id)?.name); return [names.length ? `Déjà affecté ce jour-là : ${names.join(', ')}.` : '', r.aircraft ? 'L’appareil vole déjà ce jour-là.' : ''].join(' ').trim() || ' '; } },
+    { key: 'notes', label: 'Notes (catering, handling, slots…)', type: 'textarea' }
+  ];
+}
+
+export default function Planning() {
+  const { data, save, remove, byId } = useApp();
+  const [form, setForm] = useState(null);
+  const [past, setPast] = useState(false);
+  const t = today();
+  const list = data.flights.filter(f => past ? f.date < t : f.date >= t).sort((a, b) => (past ? -1 : 1) * (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+  const days = Array.from({ length: 14 }, (_, i) => addDays(t, i));
+  const fleet = data.aircraft.filter(a => a.status === 'Exploité' || a.status === 'Partenaire');
+
+  return (
+    <>
+      <Head title="Planning" kpis={[
+        { value: data.flights.filter(f => f.date >= t && f.status === 'Planifié').length, label: 'vols planifiés' },
+        { value: data.flights.filter(f => f.date >= t && f.date <= addDays(t, 6) && f.status !== 'Annulé').length, label: 'dans les 7 jours' }
+      ]} />
+      <div className="bar">
+        <div className="seg"><button aria-pressed={!past} onClick={() => setPast(false)}>À venir</button><button aria-pressed={past} onClick={() => setPast(true)}>Passés</button></div>
+        <span className="spacer" /><button className="btn" onClick={() => setForm({ date: t, status: 'Planifié', crewIds: [] })}>+ Nouveau vol</button>
+      </div>
+      <div className="grid">
+        <section className="panel"><h2>{past ? 'Vols passés' : 'Vols à venir'}</h2>
+          {list.length === 0 ? <Empty title="Aucun vol" text="Ajoutez un vol avec son appareil et son équipage." /> :
+            <ul className="list">{list.map(f => {
+              const conf = flightConflicts(f, data.flights);
+              return (
+                <li key={f.id} className="click" onClick={() => setForm(f)}>
+                  <span className="when">{formatDate(f.date)}</span>
+                  <div>{f.from} → {f.to} {f.status !== 'Planifié' && <span className="sub">· {f.status}</span>}
+                    <div className="sub">{byId('clients', f.clientId)?.name || 'Sans client'} · {byId('aircraft', f.aircraftId)?.registration || 'appareil à définir'}{f.blockHours ? ` · ${f.blockHours} h` : ''}</div>
+                    <div className="sub">Équipage : {(f.crewIds || []).map(id => byId('crew', id)?.name).filter(Boolean).join(', ') || 'à affecter'}</div>
+                    {(conf.crew.length > 0 || conf.aircraft) && <div className="warn" style={{ fontSize: 12.5 }}>Conflit de planning ce jour-là</div>}
+                  </div>
+                  <span className="sub">{f.time}</span>
+                </li>
+              );
+            })}</ul>}
+        </section>
+        <section className="panel"><h2>Disponibilité de la flotte <span className="sub">· 14 prochains jours</span></h2>
+          {fleet.length === 0 ? <p className="sub">Ajoutez des appareils dans l'onglet Flotte.</p> : <>
+            <div className="scroll"><div className="cal" style={{ gridTemplateColumns: `88px repeat(14, minmax(16px, 1fr))` }}>
+              <span />{days.map(d => <span key={d} className="d">{Number(d.slice(8))}</span>)}
+              {fleet.map(a => [<span key={a.id}>{a.registration}</span>, ...days.map(d => {
+                const fl = data.flights.find(f => f.aircraftId === a.id && f.date === d && f.status !== 'Annulé');
+                return <span key={a.id + d} className={'c' + (fl ? ' on' : '')} title={fl ? `${formatDate(d)} : ${fl.from} → ${fl.to}` : `${formatDate(d)} : libre`} />;
+              })])}
+            </div></div>
+            <p className="sub" style={{ marginTop: 10 }}><span style={{ color: 'var(--s1)' }}>■</span> en vol · <span style={{ opacity: .45 }}>■</span> libre</p>
+          </>}
+        </section>
+      </div>
+      {form && <FormModal wide title={form.id ? 'Modifier le vol' : 'Nouveau vol'} fields={flightFields(data)} initial={form} onClose={() => setForm(null)}
+        onSave={v => save('flights', v)} onDelete={form.id ? () => remove('flights', form.id) : null} />}
+    </>
+  );
+}

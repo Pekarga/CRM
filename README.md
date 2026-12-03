@@ -25,10 +25,12 @@ CRM de bureau pour broker en aviation d'affaires, pour Windows et macOS. Il est 
 
 ## Installer
 
-Chaque envoi sur GitHub fabrique les installateurs (onglet **Actions** du dépôt, puis le dernier passage réussi, rubrique *Artifacts*) :
+Téléchargement direct de la dernière version, sans compte GitHub :
 
-- **Windows :** `AeroDesk-Windows` contient le `.exe` d'installation. Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur *Informations complémentaires*, puis *Exécuter quand même*.
-- **macOS :** `AeroDesk-macOS` contient le `.dmg` (Mac Intel et Apple Silicon). L'application n'est pas encore signée par Apple : au premier lancement, faites clic droit sur AeroDesk > *Ouvrir*. Si macOS indique que l'application est endommagée, lancez dans le Terminal `xattr -cr /Applications/AeroDesk.app`.
+- **Windows :** [AeroDesk-Setup.exe](https://github.com/Pekarga/CRM/releases/latest/download/AeroDesk-Setup.exe). Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur *Informations complémentaires*, puis *Exécuter quand même*.
+- **macOS :** [AeroDesk.dmg](https://github.com/Pekarga/CRM/releases/latest/download/AeroDesk.dmg) (Mac Intel et Apple Silicon). L'application n'est pas encore signée par Apple : au premier lancement, faites clic droit sur AeroDesk > *Ouvrir*. Si macOS indique que l'application est endommagée, lancez dans le Terminal `xattr -cr /Applications/AeroDesk.app`.
+
+Toutes les versions : [page des versions](https://github.com/Pekarga/CRM/releases). Pour publier une nouvelle version, changez `version` dans `package.json` et poussez une étiquette `vX.Y.Z` : GitHub fabrique les deux installateurs et les met sur cette page.
 
 Signer l'application (certificat Apple Developer et certificat Windows) supprimera ces avertissements ; c'est à prévoir avant de la diffuser à d'autres personnes.
 

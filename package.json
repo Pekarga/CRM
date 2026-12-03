@@ -1,7 +1,7 @@
 {
   "name": "aerodesk",
   "productName": "AeroDesk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "CRM de bureau pour l'aviation d'affaires : courtage, exploitation et vente d'appareils.",
   "author": "ABDEL",
   "private": true,
@@ -28,11 +28,44 @@
   "build": {
     "appId": "com.aerodesk.crm",
     "productName": "AeroDesk",
-    "files": ["dist/**", "electron/**", "package.json"],
-    "directories": { "output": "release", "buildResources": "build" },
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "shortcutName": "AeroDesk" },
-    "mac": { "target": [{ "target": "dmg", "arch": ["universal"] }], "category": "public.app-category.business", "identity": null },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "AeroDesk-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "AeroDesk"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.business",
+      "identity": null,
+      "artifactName": "AeroDesk.${ext}"
+    },
     "publish": null
   }
 }

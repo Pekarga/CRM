@@ -6,7 +6,7 @@ import { OQ_STATUS, Stars } from './Operators.jsx';
 import { Head, Modal, FormModal } from '../components/ui.jsx';
 import { QuoteEditor, quoteFromDeal } from '../components/Quote.jsx';
 
-export const STAGE_COLORS = [['var(--s0)', '#1c1b19'], ['var(--s1)', '#f3efe6'], ['var(--s2)', '#fff'], ['var(--s3)', '#f3efe6'], ['var(--s4)', '#1c1b19']];
+export const STAGE_COLORS = [['var(--s0)', '#1c1b19'], ['var(--s1)', '#fff'], ['var(--s2)', '#fff'], ['var(--s3)', '#fff'], ['var(--s4)', '#1c1b19']];
 
 export function dealFields(data) {
   return [
@@ -78,7 +78,7 @@ export function DealSheet({ deal, onClose }) {
     <Modal title={d.title} kicker={`${act.label} · ${client?.name || 'client inconnu'}`} onClose={onClose} className="deal">
       <div className="big">{native(d.amount, d.currency)}{d.currency !== cur && <span style={{ fontSize: 15, opacity: .7, marginLeft: 10 }}>≈ {money(d.amount, d.currency)}</span>}</div>
       <div className="steps">{act.stages.map((s, i) => <div key={s} className={i <= d.stage ? 'on' : ''}>{s}</div>)}</div>
-      {d.lost && <p className="warn" style={{ color: '#ffb4a3' }}>Affaire marquée perdue.</p>}
+      {d.lost && <p className="warn" style={{ color: '#fff' }}>Affaire marquée perdue.</p>}
       <div className="facts">
         <div>{d.stage === WON_STAGE ? 'Conclue le' : 'Échéance'}<b>{formatDate(d.closeDate, true)}</b></div>
         <div>Probabilité<b>{p} %</b></div>
@@ -96,7 +96,7 @@ export function DealSheet({ deal, onClose }) {
             return (
               <tr key={x.id} style={{ cursor: 'pointer', fontWeight: x.status === 'Retenue' ? 700 : 400 }} onClick={() => setOq(x)}>
                 <td style={{ borderColor: 'rgba(255,255,255,.15)' }}>{o?.name || 'Opérateur supprimé'} {o?.myRating ? <Stars value={o.myRating} /> : null}<div style={{ opacity: .7 }}>{x.aircraft || 'appareil ?'} · {x.status}</div></td>
-                <td className="n" style={{ borderColor: 'rgba(255,255,255,.15)' }}>{x.price ? formatMoney(x.price, x.currency, { compact: false }) : '—'}{margin != null && <div style={{ opacity: .8, color: margin < 0 ? '#ffb4a3' : 'inherit' }}>marge {formatMoney(margin, x.currency, { compact: false })}</div>}</td>
+                <td className="n" style={{ borderColor: 'rgba(255,255,255,.15)' }}>{x.price ? formatMoney(x.price, x.currency, { compact: false }) : '—'}{margin != null && <div style={{ opacity: .8, color: margin < 0 ? '#fff' : 'inherit' }}>marge {formatMoney(margin, x.currency, { compact: false })}</div>}</td>
                 <td style={{ borderColor: 'rgba(255,255,255,.15)', textAlign: 'right' }}>
                   {o?.email && x.status === 'Demandée' && <button className="btn ghost small" onClick={e => { e.stopPropagation(); requestMail(o); }}>E-mail</button>}
                   {x.status !== 'Retenue' && x.price ? <button className="btn ghost small" style={{ marginLeft: 4 }} onClick={e => { e.stopPropagation(); saveOq(oqs.map(y => y.id === x.id ? { ...y, status: 'Retenue' } : y.status === 'Retenue' ? { ...y, status: 'Reçue' } : y)); }}>Retenir</button> : null}

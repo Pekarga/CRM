@@ -18,8 +18,8 @@ export function RangeCell({ type, need }) {
   const ok = !need || rangeKm(type) >= need;
   return (
     <div style={{ minWidth: 150 }}>
-      <b style={{ color: ok ? undefined : 'var(--s2)' }}>{km(rangeKm(type))} km</b> <span className="sub">{km(type.rangeNm)} NM</span>
-      <div className="track" style={{ marginTop: 4, height: 6 }}><div style={{ width: `${(type.rangeNm / MAX_NM) * 100}%`, background: ok ? 'var(--s1)' : 'var(--s2)' }} /></div>
+      <b style={{ color: ok ? undefined : 'var(--mute)' }}>{km(rangeKm(type))} km</b> <span className="sub">{km(type.rangeNm)} NM</span>
+      <div className="track" style={{ marginTop: 4, height: 6 }}><div style={{ width: `${(type.rangeNm / MAX_NM) * 100}%`, background: ok ? 'var(--s1)' : 'var(--mute)' }} /></div>
     </div>
   );
 }

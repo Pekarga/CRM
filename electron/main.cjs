@@ -20,7 +20,7 @@ function createWindow() {
     minWidth: 980,
     minHeight: 640,
     title: 'One Sky CRM',
-    backgroundColor: '#f2ece2',
+    backgroundColor: '#ffffff',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,

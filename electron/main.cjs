@@ -8,7 +8,7 @@ app.commandLine.appendSwitch('lang', 'fr-FR');
 
 // The app was called AeroDesk before 0.3.0. Keep reading and writing the same data folder,
 // so renaming the app to One Sky CRM does not lose any client, deal or operator.
-app.setPath('userData', path.join(app.getPath('appData'), 'AeroDesk'));
+if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.join(app.getPath('appData'), 'AeroDesk'));
 
 let store;
 let win;

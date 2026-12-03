@@ -54,14 +54,16 @@ jobs:
           path: ${{ matrix.files }}
           if-no-files-found: error
 
-  # A version tag (v0.2.0, v0.3.0…) publishes a download page with both installers.
+  # Each new "version" in package.json, pushed on the default branch, publishes a download page
+  # with both installers. A version that already has its page is skipped.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: installers
@@ -70,7 +72,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" installers/* \
+          TAG="v$(node -p "require('./package.json').version")"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "La version $TAG est déjà publiée."
+            exit 0
+          fi
+          gh release create "$TAG" installers/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "AeroDesk $GITHUB_REF_NAME" \
+            --target "$GITHUB_SHA" \
+            --title "AeroDesk $TAG" \
             --notes "Téléchargez AeroDesk-Setup.exe pour Windows ou AeroDesk.dmg pour macOS (Mac Intel et Apple Silicon). Application non signée : voir le README pour le premier lancement."

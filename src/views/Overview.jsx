@@ -11,14 +11,15 @@ export default function Overview() {
   if (isEmpty) return (
     <Empty title="Bienvenue dans AeroDesk"
       text="Votre CRM est vide. Commencez par ajouter un client, ou chargez des données d'exemple pour découvrir chaque écran (vous pourrez les effacer dans Réglages)."
-      action="Charger les données d'exemple" onAction={async () => { await replaceAll(buildSample(data.settings)); notify("Données d'exemple chargées."); }} />
+      action="Charger les données d'exemple" onAction={async () => { await replaceAll(buildSample(data.settings, data.operators)); notify("Données d'exemple chargées."); }} />
   );
 
-  const open = data.deals.filter(isOpen);
+  const enabled = data.settings.activities || ['broker'];
+  const open = data.deals.filter(d => isOpen(d) && enabled.includes(d.activity));
   const late = data.invoices.filter(i => invoiceStatus(i) === 'En retard');
   const t = today(), week = addDays(t, 7);
   const upcoming = data.flights.filter(f => f.date >= t && f.status !== 'Annulé').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  const byAct = Object.keys(ACTIVITIES).map(a => [a, open.filter(d => d.activity === a)]);
+  const byAct = Object.keys(ACTIVITIES).filter(a => enabled.includes(a)).map(a => [a, open.filter(d => d.activity === a)]);
   const maxN = Math.max(1, ...byAct.map(x => x[1].length));
   const alerts = crewAlerts(data.crew, data.flights);
   const toChase = data.quotes.filter(q => q.status === 'Envoyé');

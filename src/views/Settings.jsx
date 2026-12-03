@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '../App.jsx';
 import { api, isDesktop } from '../lib/api.js';
-import { XOF_PER_EUR } from '../lib/domain.js';
+import { XOF_PER_EUR, ACTIVITIES } from '../lib/domain.js';
 import { Head, ConfirmButton } from '../components/ui.jsx';
 import { buildSample } from '../lib/sample.js';
 
@@ -10,7 +10,7 @@ export default function Settings() {
   const [company, setCompany] = useState(data.settings.company);
   const [usd, setUsd] = useState(data.settings.rates.USD);
   const set = (k, v) => setCompany(c => ({ ...c, [k]: v }));
-  const empty = { ...data, clients: [], aircraft: [], deals: [], flights: [], crew: [], quotes: [], invoices: [], settings: { ...data.settings, counters: { quote: 0, invoice: 0 } } };
+  const empty = { ...data, operators: data.operators, clients: [], aircraft: [], deals: [], flights: [], crew: [], quotes: [], invoices: [], settings: { ...data.settings, counters: { quote: 0, invoice: 0 } } };
 
   return (
     <>
@@ -34,6 +34,14 @@ export default function Settings() {
           <p className="sub">Chaque devis, facture et affaire garde sa propre devise. Le taux ne sert qu'à convertir les totaux affichés (choix €, $ ou FCFA en haut à droite).</p>
           <div className="acts"><button className="btn" onClick={async () => { const n = Number(usd); if (!(n > 0)) return notify('Taux invalide.'); await setSettings({ rates: { ...data.settings.rates, USD: n } }); notify('Taux enregistré.'); }}>Enregistrer le taux</button></div>
         </section>
+        <section className="panel"><h2>Activités suivies</h2>
+          <p className="sub">AeroDesk est réglé pour un broker. Cochez les autres activités si vous les exercez aussi : elles apparaîtront dans le Pipeline et la Vue d'ensemble.</p>
+          <div className="checks">{Object.entries(ACTIVITIES).map(([k, a]) => {
+            const list = data.settings.activities || ['broker'];
+            const on = list.includes(k);
+            return <label key={k} style={{ display: 'flex', gap: 6, alignItems: 'center', border: '1px solid var(--line)', borderRadius: 999, padding: '4px 10px', cursor: 'pointer' }}><input type="checkbox" checked={on} disabled={on && list.length === 1} onChange={() => setSettings({ activities: on ? list.filter(x => x !== k) : [...list, k] })} />{a.label}</label>;
+          })}</div>
+        </section>
         <section className="panel"><h2>Données et sauvegardes</h2>
           <p className="sub">Vos données restent sur cet ordinateur. Une copie datée est gardée chaque jour (14 derniers jours) dans le dossier des données.</p>
           <div className="acts">
@@ -42,10 +50,10 @@ export default function Settings() {
             <button className="btn ghost" disabled={!isDesktop} onClick={() => api.openDataFolder()}>Ouvrir le dossier des données</button>
           </div>
           <div className="acts">
-            <button className="btn ghost" onClick={async () => { await replaceAll(buildSample(data.settings)); notify("Données d'exemple chargées."); }}>Charger les données d'exemple</button>
+            <button className="btn ghost" onClick={async () => { await replaceAll(buildSample(data.settings, data.operators)); notify("Données d'exemple chargées."); }}>Charger les données d'exemple</button>
             <ConfirmButton onConfirm={async () => { await replaceAll(empty); notify('Toutes les données ont été effacées.'); }}>Tout effacer</ConfirmButton>
           </div>
-          <p className="sub">Charger l'exemple ou tout effacer remplace les données actuelles. Exportez une sauvegarde avant.</p>
+          <p className="sub">Charger l'exemple ou tout effacer remplace les données actuelles, sauf l'annuaire des opérateurs. Exportez une sauvegarde avant.</p>
         </section>
       </div>
     </>

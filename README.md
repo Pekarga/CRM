@@ -1,13 +1,14 @@
 # AeroDesk
 
-CRM de bureau pour l'aviation d'affaires, pour Windows et macOS. Il suit trois activités dans un même outil : le courtage de vols (broker), l'exploitation (opérateur) et la vente d'appareils.
+CRM de bureau pour broker en aviation d'affaires, pour Windows et macOS. Il est réglé pour le courtage de vols ; l'exploitation et la vente d'appareils peuvent s'activer dans Réglages.
 
 ## Ce que fait la version 1
 
 | Onglet | Contenu |
 | --- | --- |
 | Vue d'ensemble | Affaires en cours, montant pondéré, prochains vols, factures en retard, devis à relancer, alertes équipage |
-| Pipeline | Un tableau par activité, cartes déplaçables d'une étape à l'autre, fiche d'affaire, création de devis |
+| Pipeline | Tableau des demandes de vol, cartes déplaçables d'une étape à l'autre, fiche d'affaire avec les cotations des opérateurs sollicités et la marge, création de devis |
+| Opérateurs | Annuaire des opérateurs à contacter : localisation, CTA, flotte, particularités, audits de sécurité, votre note, fourchette de prix du marché, historique de leurs cotations |
 | Clients | Fiches clients avec leurs affaires, vols et factures |
 | Planning | Vols avec appareil et équipage, conflits signalés, disponibilité de la flotte sur 14 jours |
 | Équipages | Heures de vol sur 28 jours (limite européenne de 100 h), échéances de licence et de visite médicale |
@@ -15,6 +16,8 @@ CRM de bureau pour l'aviation d'affaires, pour Windows et macOS. Il suit trois a
 | Croissance | Affaires conclues par activité, meilleurs clients, taux de réussite |
 | Flotte | Appareils exploités, partenaires, à vendre et vendus |
 | Réglages | En-tête des devis, taux du dollar, sauvegardes, données d'exemple |
+
+**Annuaire de départ :** 14 opérateurs réels (France, Autriche, Sénégal, Djibouti, Nigeria) sont ajoutés au premier lancement, chacun avec ses sources publiques et la date de vérification. Les audits de sécurité (ARGUS, Wyvern, IS-BAO) ne sont pas pré-remplis, faute de source confirmée : à vérifier sur les registres officiels. La fourchette de prix par catégorie vient du guide public de LunaJets (novembre 2026) et ne remplace pas la cotation de l'opérateur.
 
 **Devises :** chaque affaire, devis et facture garde sa devise (euro, dollar ou franc CFA). Les totaux sont convertis dans la devise choisie en haut à droite. Le franc CFA suit la parité fixe (1 € = 655,957 FCFA) ; le taux du dollar se règle dans Réglages.
 

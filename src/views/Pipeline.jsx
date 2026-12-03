@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useApp } from '../App.jsx';
-import { ACTIVITIES, WON_STAGE, CURRENCIES, dealProbability, isOpen, formatDate, today } from '../lib/domain.js';
+import { ACTIVITIES, WON_STAGE, CURRENCIES, dealProbability, isOpen, formatDate, today, convert, formatMoney } from '../lib/domain.js';
+import { api } from '../lib/api.js';
+import { OQ_STATUS, Stars } from './Operators.jsx';
 import { Head, Modal, FormModal } from '../components/ui.jsx';
 import { QuoteEditor, quoteFromDeal } from '../components/Quote.jsx';
 
@@ -25,6 +27,7 @@ export function DealSheet({ deal, onClose }) {
   const { data, save, byId, money, native, cur } = app;
   const [edit, setEdit] = useState(false);
   const [quote, setQuote] = useState(null);
+  const [oq, setOq] = useState(null);
   const d = data.deals.find(x => x.id === deal.id) || deal;
   const act = ACTIVITIES[d.activity];
   const next = act.stages[d.stage + 1];
@@ -35,6 +38,25 @@ export function DealSheet({ deal, onClose }) {
   if (edit) return <FormModal title="Modifier l'affaire" fields={dealFields(data)} initial={{ ...d, probability: d.probability ?? '' }} onClose={() => setEdit(false)}
     onSave={v => save('deals', { ...v, probability: v.probability === '' ? undefined : v.probability })} onDelete={async () => { await app.remove('deals', d.id); onClose(); }} />;
   if (quote) return <QuoteEditor initial={quote} onClose={() => setQuote(null)} />;
+  const oqs = d.operatorQuotes || [];
+  const saveOq = list => save('deals', { id: d.id, operatorQuotes: list });
+  if (oq) return <FormModal title={oq.id ? 'Modifier la cotation' : 'Ajouter une cotation opérateur'} initial={oq} onClose={() => setOq(null)}
+    fields={[
+      { key: 'operatorId', label: 'Opérateur', type: 'select', required: true, blank: true, full: true, options: [...data.operators].sort((a, b) => (b.myRating || 0) - (a.myRating || 0) || a.name.localeCompare(b.name, 'fr')).map(o => ({ value: o.id, label: `${o.name}${o.city ? ' · ' + o.city : ''}${o.myRating ? ' · ' + '★'.repeat(o.myRating) : ''}` })) },
+      { key: 'aircraft', label: 'Appareil proposé' },
+      { key: 'status', label: 'Statut', type: 'select', options: OQ_STATUS },
+      { key: 'price', label: 'Prix de l\u2019opérateur', type: 'number' },
+      { key: 'currency', label: 'Devise', type: 'select', options: Object.entries(CURRENCIES).map(([k, c]) => ({ value: k, label: `${c.label} (${c.symbol})` })) },
+      { key: 'date', label: 'Date', type: 'date' },
+      { key: 'note', label: 'Note (conditions, validité, repositionnement…)', type: 'textarea' }
+    ]}
+    onSave={v => saveOq(v.id ? oqs.map(x => x.id === v.id ? v : x) : [...oqs, { ...v, id: crypto.randomUUID() }])}
+    onDelete={oq.id ? () => saveOq(oqs.filter(x => x.id !== oq.id)) : null} />;
+  const requestMail = o => {
+    const subject = `Demande de cotation : ${d.title}`;
+    const body = `Bonjour,\n\nPourriez-vous nous adresser votre meilleure cotation pour le vol suivant :\n- Trajet : ${d.title}\n- Date : ${formatDate(d.closeDate, true)}\n${d.note ? '- Précisions : ' + d.note + '\n' : ''}\nMerci de préciser l'appareil, le prix total et sa validité.\n\nCordialement,\n${data.settings.company.name}`;
+    api.openExternal(`mailto:${o.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
+  };
 
   return (
     <Modal title={d.title} kicker={`${act.label} · ${client?.name || 'client inconnu'}`} onClose={onClose} className="deal">
@@ -48,6 +70,25 @@ export function DealSheet({ deal, onClose }) {
       </div>
       {d.note && <p style={{ margin: '14px 0 0' }}>{d.note}</p>}
       {quotes.length > 0 && <p className="sub" style={{ color: 'inherit', opacity: .8, marginBottom: 0 }}>Devis : {quotes.map(q => <a key={q.id} href="#" style={{ color: 'inherit', marginRight: 10 }} onClick={e => { e.preventDefault(); setQuote(q); }}>{q.number} ({q.status})</a>)}</p>}
+      {d.activity === 'broker' && <div style={{ marginTop: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}><b style={{ fontSize: 15 }}>Cotations opérateurs</b><span className="spacer" /><button className="btn ghost small" disabled={!data.operators.length} onClick={() => setOq({ status: 'Demandée', currency: d.currency, date: today() })}>+ Ajouter</button></div>
+        {oqs.length === 0 ? <p style={{ opacity: .75, margin: '6px 0 0', fontSize: 13 }}>Aucune cotation. Ajoutez les opérateurs sollicités et leurs prix pour comparer et calculer votre marge.</p> :
+          <table style={{ marginTop: 6, fontSize: 13 }}><tbody>{[...oqs].sort((a, b) => (Number(a.price) || 9e15) - (Number(b.price) || 9e15)).map(x => {
+            const o = byId('operators', x.operatorId);
+            const margin = x.price ? convert(d.amount, d.currency, x.currency || d.currency, data.settings.rates) - Number(x.price) : null;
+            return (
+              <tr key={x.id} style={{ cursor: 'pointer', fontWeight: x.status === 'Retenue' ? 700 : 400 }} onClick={() => setOq(x)}>
+                <td style={{ borderColor: 'rgba(255,255,255,.15)' }}>{o?.name || 'Opérateur supprimé'} {o?.myRating ? <Stars value={o.myRating} /> : null}<div style={{ opacity: .7 }}>{x.aircraft || 'appareil ?'} · {x.status}</div></td>
+                <td className="n" style={{ borderColor: 'rgba(255,255,255,.15)' }}>{x.price ? formatMoney(x.price, x.currency, { compact: false }) : '—'}{margin != null && <div style={{ opacity: .8, color: margin < 0 ? '#ffb4a3' : 'inherit' }}>marge {formatMoney(margin, x.currency, { compact: false })}</div>}</td>
+                <td style={{ borderColor: 'rgba(255,255,255,.15)', textAlign: 'right' }}>
+                  {o?.email && x.status === 'Demandée' && <button className="btn ghost small" onClick={e => { e.stopPropagation(); requestMail(o); }}>E-mail</button>}
+                  {x.status !== 'Retenue' && x.price ? <button className="btn ghost small" style={{ marginLeft: 4 }} onClick={e => { e.stopPropagation(); saveOq(oqs.map(y => y.id === x.id ? { ...y, status: 'Retenue' } : y.status === 'Retenue' ? { ...y, status: 'Reçue' } : y)); }}>Retenir</button> : null}
+                </td>
+              </tr>
+            );
+          })}</tbody></table>}
+        <p style={{ opacity: .7, fontSize: 12, margin: '6px 0 0' }}>Marge = montant de l'affaire ({native(d.amount, d.currency)}) moins le prix de l'opérateur.</p>
+      </div>}
       <div className="acts">
         {next && !d.lost && <button className="btn" onClick={() => save('deals', { id: d.id, stage: d.stage + 1, ...(d.stage + 1 === WON_STAGE ? { closeDate: today() } : {}) })}>Passer à : {next} ›</button>}
         {d.activity !== 'sale' && <button className="btn ghost" onClick={() => setQuote(quoteFromDeal(d))}>Créer un devis PDF</button>}
@@ -60,7 +101,9 @@ export function DealSheet({ deal, onClose }) {
 
 export default function Pipeline() {
   const { data, save, money, inCur, byId } = useApp();
-  const [act, setAct] = useState('broker');
+  const enabled = Object.keys(ACTIVITIES).filter(k => (data.settings.activities || ['broker']).includes(k));
+  const [act0, setAct] = useState(enabled[0] || 'broker');
+  const act = enabled.includes(act0) ? act0 : (enabled[0] || 'broker');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(null);
   const [adding, setAdding] = useState(false);
@@ -80,7 +123,7 @@ export default function Pipeline() {
         { value: openDeals.filter(d => d.closeDate && d.closeDate <= monthEnd).length, label: 'à conclure ce mois-ci' }
       ]} />
       <div className="bar">
-        <div className="seg">{Object.entries(ACTIVITIES).map(([k, a]) => <button key={k} aria-pressed={k === act} onClick={() => setAct(k)}>{a.label}</button>)}</div>
+        {enabled.length > 1 && <div className="seg">{enabled.map(k => <button key={k} aria-pressed={k === act} onClick={() => setAct(k)}>{ACTIVITIES[k].label}</button>)}</div>}
         <input className="search" placeholder="Rechercher une affaire ou un client" value={q} onChange={e => setQ(e.target.value)} />
         <label className="sub" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={showLost} onChange={e => setShowLost(e.target.checked)} />Afficher les affaires perdues</label>
         <span className="spacer" />

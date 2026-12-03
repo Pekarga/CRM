@@ -3,11 +3,11 @@
 
 function browserStandIn() {
   const KEY = 'aerodesk-dev-data';
-  const COLLECTIONS = ['clients', 'aircraft', 'deals', 'flights', 'crew', 'quotes', 'invoices'];
+  const COLLECTIONS = ['clients', 'operators', 'aircraft', 'deals', 'flights', 'crew', 'quotes', 'invoices'];
   const empty = () => ({
     version: 1,
     settings: {
-      displayCurrency: 'EUR', rates: { EUR: 1, USD: 1.16, XOF: 655.957 },
+      displayCurrency: 'EUR', activities: ['broker'], rates: { EUR: 1, USD: 1.16, XOF: 655.957 },
       company: { name: 'AeroDesk', address: '', email: '', phone: '', footer: 'Devis valable 7 jours. Acompte de 50 % à la confirmation, solde avant le départ.' },
       counters: { quote: 0, invoice: 0 }
     },
@@ -15,6 +15,7 @@ function browserStandIn() {
   });
   let data;
   try { data = JSON.parse(localStorage.getItem(KEY)) || empty(); } catch { data = empty(); }
+  for (const c of COLLECTIONS) if (!Array.isArray(data[c])) data[c] = [];
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode: keep in memory */ } return structuredClone(data); };
   return {
     all: async () => structuredClone(data),
@@ -36,6 +37,7 @@ function browserStandIn() {
     exportData: async () => null,
     importData: async () => null,
     openDataFolder: async () => null,
+    openExternal: async url => { window.open(url, '_blank'); },
     savePdf: async html => { const w = window.open('', '_blank'); if (w) { w.document.write(html); w.document.close(); } return 'aperçu navigateur'; }
   };
 }

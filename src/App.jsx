@@ -9,13 +9,15 @@ import Crew from './views/Crew.jsx';
 import Finance from './views/Finance.jsx';
 import Growth from './views/Growth.jsx';
 import Fleet from './views/Fleet.jsx';
+import Operators from './views/Operators.jsx';
+import { OPERATOR_SEED } from './lib/operators-seed.js';
 import Settings from './views/Settings.jsx';
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
 
 const TABS = [
-  ['overview', "Vue d'ensemble", Overview], ['pipeline', 'Pipeline', Pipeline], ['clients', 'Clients', Clients],
+  ['overview', "Vue d'ensemble", Overview], ['pipeline', 'Pipeline', Pipeline], ['operators', 'Opérateurs', Operators], ['clients', 'Clients', Clients],
   ['planning', 'Planning', Planning], ['crew', 'Équipages', Crew], ['finance', 'Finance', Finance],
   ['growth', 'Croissance', Growth], ['fleet', 'Flotte', Fleet], ['settings', 'Réglages', Settings]
 ];
@@ -26,7 +28,17 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [loadError, setLoadError] = useState('');
 
-  useEffect(() => { api.all().then(setData).catch(e => setLoadError(String(e.message || e))); }, []);
+  useEffect(() => {
+    api.all().then(async d => {
+      // First launch of a version with the directory: add the starting list of operators once.
+      if (!d.settings.operatorsSeeded) {
+        const ids = new Set(d.operators.map(o => o.name.toLowerCase()));
+        const add = OPERATOR_SEED.filter(o => !ids.has(o.name.toLowerCase())).map(o => ({ ...o, id: crypto.randomUUID(), createdAt: new Date().toISOString() }));
+        d = await api.replaceAll({ ...d, operators: [...d.operators, ...add], settings: { ...d.settings, operatorsSeeded: true } });
+      }
+      setData(d);
+    }).catch(e => setLoadError(String(e.message || e)));
+  }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2600); return () => clearTimeout(t); }, [toast]);
 
   const run = useCallback(async p => { try { setData(await p); } catch (e) { setToast('Erreur : ' + (e.message || e)); throw e; } }, []);

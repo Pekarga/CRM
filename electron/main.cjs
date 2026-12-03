@@ -40,6 +40,8 @@ app.whenReady().then(() => {
   ipcMain.handle('db:settings', (_e, patch) => store.setSettings(patch));
   ipcMain.handle('db:nextNumber', (_e, kind) => store.nextNumber(kind));
   ipcMain.handle('db:replaceAll', (_e, data) => store.replaceAll(data));
+  // Only web pages, e-mail and phone links leave the app.
+  ipcMain.handle('app:openExternal', (_e, url) => { if (/^(https?:|mailto:|tel:)/i.test(String(url))) shell.openExternal(url); });
   ipcMain.handle('app:dataFolder', () => { shell.openPath(store.dir); return store.dir; });
 
   ipcMain.handle('db:export', async () => {

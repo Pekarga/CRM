@@ -1,7 +1,7 @@
 // Example data, dated relative to today, so a new user can explore every screen.
 import { addDays, today, DEFAULT_QUOTE_LINES } from './domain.js';
 
-export function buildSample(settings) {
+export function buildSample(settings, operators = []) {
   const t = today();
   const d = n => addDays(t, n);
   const id = () => crypto.randomUUID();
@@ -101,6 +101,6 @@ export function buildSample(settings) {
   return {
     version: 1,
     settings: { ...settings, counters: { quote: qn, invoice: fn } },
-    clients, aircraft, crew, flights, deals, quotes, invoices
+    clients, operators, aircraft, crew, flights, deals, quotes, invoices
   };
 }

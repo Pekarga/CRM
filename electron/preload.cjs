@@ -10,5 +10,6 @@ contextBridge.exposeInMainWorld('aerodesk', {
   exportData: () => ipcRenderer.invoke('db:export'),
   importData: () => ipcRenderer.invoke('db:import'),
   openDataFolder: () => ipcRenderer.invoke('app:dataFolder'),
+  openExternal: url => ipcRenderer.invoke('app:openExternal', url),
   savePdf: (html, fileName) => ipcRenderer.invoke('pdf:save', html, fileName)
 });

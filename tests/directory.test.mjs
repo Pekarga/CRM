@@ -60,3 +60,12 @@ test('chaque FBO a une source et des contacts bien formés', async () => {
     if (f.email) assert.match(f.email, /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i, f.name);
   }
 });
+
+test('cabine et équipements : clés connues, chiffres plausibles', async () => {
+  const { CABIN, AMENITIES } = await import('../src/lib/aircraft-types.js');
+  for (const [k, c] of Object.entries(CABIN)) {
+    assert.ok(TYPE_BY_KEY[k], k);
+    assert.ok(c.h > 4 && c.h < 7 && c.w > 4 && c.w < 9 && c.l > 9 && c.l < 60, k);
+  }
+  for (const t of AIRCRAFT_TYPES) if (t.category !== 'Turbopropulseur') assert.ok(AMENITIES[t.category], t.category);
+});

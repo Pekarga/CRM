@@ -31,7 +31,7 @@ export function convert(amount, from, to, rates) {
 
 const nf = (x, d) => x.toLocaleString('fr-FR', { maximumFractionDigits: d, minimumFractionDigits: 0 });
 
-export function formatMoney(amount, currency, { compact = true } = {}) {
+export function formatMoney(amount, currency, { compact = false } = {}) {
   const x = Number(amount) || 0;
   const u = CURRENCIES[currency]?.symbol ?? currency;
   const sep = currency === 'XOF' ? ' ' : '';

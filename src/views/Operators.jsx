@@ -5,7 +5,7 @@ import { formatDate } from '../lib/domain.js';
 import { AIRCRAFT_CATEGORIES, MARKET_RATES } from '../lib/operators-seed.js';
 import { Head, FormModal, Modal, Empty } from '../components/ui.jsx';
 import { TYPE_BY_KEY } from '../lib/aircraft-types.js';
-import { RangeCell } from './Fleet.jsx';
+import { OperatorAircraftModal } from './Fleet.jsx';
 
 export const OQ_STATUS = ['Demandée', 'Reçue', 'Retenue', 'Refusée'];
 
@@ -59,6 +59,8 @@ function OperatorSheet({ op, onClose, onEdit }) {
   const o = data.operators.find(x => x.id === op.id) || op;
   const range = marketRange(o.categories);
   const fleet = data.opAircraft.filter(a => a.operatorId === o.id);
+  const [planes, setPlanes] = useState(false);
+  if (planes) return <OperatorAircraftModal op={o} onClose={() => setPlanes(false)} />;
   const hist = operatorQuotes(data, o.id).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const row = (label, value) => value ? <div style={{ display: 'grid', gridTemplateColumns: '150px minmax(0,1fr)', gap: 12, padding: '6px 0', borderTop: '1px solid var(--line)' }}><span className="sub">{label}</span><span>{value}</span></div> : null;
   return (
@@ -75,7 +77,7 @@ function OperatorSheet({ op, onClose, onEdit }) {
       {row('CTA', [o.aocCountry, o.aocNumber].filter(Boolean).join(' · '))}
       {row('Flotte', o.fleet)}
       {row('Catégories', (o.categories || []).join(', '))}
-      {row('Appareils', fleet.length ? <table style={{ margin: 0 }}><tbody>{fleet.map(a => <tr key={a.id}><td>{TYPE_BY_KEY[a.typeKey]?.label || a.typeKey}{a.registration ? ` · ${a.registration}` : ''}{a.count > 1 ? ` × ${a.count}` : ''}</td><td><RangeCell type={TYPE_BY_KEY[a.typeKey]} /></td></tr>)}</tbody></table> : null)}
+      {row('Appareils', fleet.length ? <>{[...new Set(fleet.map(a => TYPE_BY_KEY[a.typeKey]?.label || a.typeKey))].join(', ')} <button className="btn small" style={{ marginLeft: 8 }} onClick={() => setPlanes(true)}>Voir les appareils</button></> : null)}
       {row('Particularités', o.specialties)}
       {row('Zones', o.regions)}
       {row('Sécurité', o.safety || <span className="warn">Non vérifiée : consulter les registres ARGUS et Wyvern</span>)}
@@ -99,6 +101,7 @@ export default function Operators() {
   const [sort, setSort] = useState('rating');
   const [view, setView] = useState(null);
   const [form, setForm] = useState(null);
+  const [planes, setPlanes] = useState(null);
 
   const countries = useMemo(() => [...new Set(data.operators.map(o => o.country).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')), [data.operators]);
   const list = data.operators
@@ -124,7 +127,7 @@ export default function Operators() {
       </div>
       {data.operators.length === 0 ? <Empty title="Aucun opérateur" text="Ajoutez les opérateurs avec qui vous travaillez." /> : (
         <div className="panel"><div className="scroll"><table>
-          <thead><tr><th>Opérateur</th><th>Localisation</th><th>Flotte</th><th>Sécurité</th><th>Votre note</th><th className="n">Tarif marché / h</th></tr></thead>
+          <thead><tr><th>Opérateur</th><th>Localisation</th><th>Flotte</th><th>Sécurité</th><th>Votre note</th><th className="n">Tarif marché / h</th><th>Appareils</th></tr></thead>
           <tbody>{list.map(o => {
             const r = marketRange(o.categories);
             return (
@@ -135,6 +138,7 @@ export default function Operators() {
                 <td>{o.safety || <span className="sub">à vérifier</span>}</td>
                 <td><Stars value={o.myRating} onChange={n => save('operators', { id: o.id, myRating: n })} /></td>
                 <td className="n">{r ? `${money(r[0])} – ${money(r[1])}` : '—'}</td>
+                <td><button className="btn small" onClick={e => { e.stopPropagation(); setPlanes(o); }}>Voir les appareils</button></td>
               </tr>
             );
           })}</tbody></table></div>
@@ -142,6 +146,7 @@ export default function Operators() {
           <p className="sub" style={{ marginTop: 10 }}>Tarif marché : fourchette horaire indicative par catégorie d'appareil, d'après <Link href={MARKET_RATES.source.url}>{MARKET_RATES.source.label}</Link>. Le vrai prix est celui de la cotation que l'opérateur vous envoie. Les audits de sécurité ne sont pas pré-remplis : vérifiez-les sur les registres ARGUS et Wyvern avant de les saisir.</p>
         </div>
       )}
+      {planes && <OperatorAircraftModal op={planes} onClose={() => setPlanes(null)} />}
       {view && !form && <OperatorSheet op={view} onClose={() => setView(null)} onEdit={o => setForm(o)} />}
       {form && <FormModal wide title={form.id ? `Modifier ${form.name}` : 'Nouvel opérateur'} fields={FIELDS} initial={form} onClose={() => setForm(null)}
         onSave={v => save('operators', v)}

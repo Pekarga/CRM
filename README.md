@@ -15,7 +15,7 @@ CRM de bureau pour broker en aviation d'affaires, pour Windows et macOS. Il est 
 | Équipages | Heures de vol sur 28 jours (limite européenne de 100 h), échéances de licence et de visite médicale |
 | Finance | Encaissements, impayés par ancienneté, factures, devis et export PDF |
 | Croissance | Affaires conclues par activité, meilleurs clients, taux de réussite |
-| Flotte | Appareils des opérateurs de l'annuaire avec leur rayon d'action (km et NM, source citée), filtre « distance du vol » pour ne garder que les appareils capables de la faire sans escale ; vos propres appareils à part |
+| Flotte | Liste des opérateurs avec leurs modèles ; le bouton « Voir les appareils » donne pour chaque modèle le rayon d'action (km et NM), les passagers, le Wi-Fi, la cabine (hauteur, largeur, longueur) et les toilettes, avec les sources ; filtre « distance du vol » |
 | Réglages | En-tête des devis, taux du dollar, sauvegardes, données d'exemple |
 
 **Annuaires de départ :** environ 120 opérateurs réels (France, Afrique dont le Maroc, l'Égypte, le Nigeria, le Kenya et l'Afrique du Sud, Europe dont VistaJet, Amériques), leurs appareils avec le rayon d'action de chaque type, et une vingtaine de FBO, tous avec leurs sources publiques et la date de vérification. Les e-mails, téléphones et tarifs ne sont remplis que lorsqu'une source publique les donne ; sinon la fiche indique « à compléter » ou « sur devis ». Les audits de sécurité (ARGUS, Wyvern, IS-BAO) ne sont pas pré-remplis. La fourchette de prix par catégorie vient du guide public de LunaJets (novembre 2026) et ne remplace pas la cotation de l'opérateur.

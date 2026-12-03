@@ -1,3 +1,4 @@
+import { TYPE_BY_KEY } from '../lib/aircraft-types.js';
 import { useState } from 'react';
 import { useApp } from '../App.jsx';
 import { FLIGHT_STATUS, flightConflicts, formatDate, today, addDays } from '../lib/domain.js';
@@ -10,7 +11,7 @@ export function flightFields(data) {
     { key: 'from', label: 'Départ (code OACI ou ville)', required: true },
     { key: 'to', label: 'Arrivée (code OACI ou ville)', required: true },
     { key: 'clientId', label: 'Client', type: 'select', blank: true, options: data.clients.map(c => ({ value: c.id, label: c.name })) },
-    { key: 'aircraftId', label: 'Appareil', type: 'select', blank: true, options: data.aircraft.filter(a => a.status !== 'Vendu').map(a => ({ value: a.id, label: `${a.registration} · ${a.type}` })) },
+    { key: 'aircraftId', label: 'Appareil', type: 'select', blank: true, options: [...data.aircraft.filter(a => a.status !== 'Vendu').map(a => ({ value: a.id, label: `${a.registration} · ${a.type}` })), ...data.opAircraft.map(a => ({ value: a.id, label: aircraftLabel(data, a.id) })).sort((x, y) => x.label.localeCompare(y.label, 'fr'))] },
     { key: 'blockHours', label: 'Temps de vol (heures)', type: 'number', hint: 'Compte dans les heures des 28 derniers jours de l’équipage.' },
     { key: 'passengers', label: 'Passagers', type: 'number' },
     { key: 'status', label: 'Statut', type: 'select', options: FLIGHT_STATUS },
@@ -20,6 +21,17 @@ export function flightFields(data) {
   ];
 }
 
+// Label of a flight's aircraft: one of the user's own aircraft, or an operator's aircraft from the directory.
+export function aircraftLabel(data, id) {
+  if (!id) return '';
+  const own = data.aircraft.find(a => a.id === id);
+  if (own) return own.registration || own.type;
+  const a = data.opAircraft.find(x => x.id === id);
+  if (!a) return '';
+  const op = data.operators.find(o => o.id === a.operatorId);
+  return [op?.name, TYPE_BY_KEY[a.typeKey]?.label || a.typeKey, a.registration].filter(Boolean).join(' · ');
+}
+
 export default function Planning() {
   const { data, save, remove, byId } = useApp();
   const [form, setForm] = useState(null);
@@ -27,7 +39,9 @@ export default function Planning() {
   const t = today();
   const list = data.flights.filter(f => past ? f.date < t : f.date >= t).sort((a, b) => (past ? -1 : 1) * (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
   const days = Array.from({ length: 14 }, (_, i) => addDays(t, i));
-  const fleet = data.aircraft.filter(a => a.status === 'Exploité' || a.status === 'Partenaire');
+  const booked = new Set(data.flights.filter(f => f.date >= t && f.date <= addDays(t, 13) && f.status !== 'Annulé').map(f => f.aircraftId));
+  const fleet = [...data.aircraft.filter(a => a.status === 'Exploité' || a.status === 'Partenaire'), ...data.opAircraft.filter(a => booked.has(a.id))]
+    .map(a => ({ id: a.id, name: a.registration || aircraftLabel(data, a.id) }));
 
   return (
     <>
@@ -48,7 +62,7 @@ export default function Planning() {
                 <li key={f.id} className="click" onClick={() => setForm(f)}>
                   <span className="when">{formatDate(f.date)}</span>
                   <div>{f.from} → {f.to} {f.status !== 'Planifié' && <span className="sub">· {f.status}</span>}
-                    <div className="sub">{byId('clients', f.clientId)?.name || 'Sans client'} · {byId('aircraft', f.aircraftId)?.registration || 'appareil à définir'}{f.blockHours ? ` · ${f.blockHours} h` : ''}</div>
+                    <div className="sub">{byId('clients', f.clientId)?.name || 'Sans client'} · {aircraftLabel(data, f.aircraftId) || 'appareil à définir'}{f.blockHours ? ` · ${f.blockHours} h` : ''}</div>
                     <div className="sub">Équipage : {(f.crewIds || []).map(id => byId('crew', id)?.name).filter(Boolean).join(', ') || 'à affecter'}</div>
                     {(conf.crew.length > 0 || conf.aircraft) && <div className="warn" style={{ fontSize: 12.5 }}>Conflit de planning ce jour-là</div>}
                   </div>
@@ -58,10 +72,10 @@ export default function Planning() {
             })}</ul>}
         </section>
         <section className="panel"><h2>Disponibilité de la flotte <span className="sub">· 14 prochains jours</span></h2>
-          {fleet.length === 0 ? <p className="sub">Ajoutez des appareils dans l'onglet Flotte.</p> : <>
+          {fleet.length === 0 ? <p className="sub">Choisissez l'appareil d'un opérateur dans vos vols pour suivre ici ses jours occupés.</p> : <>
             <div className="scroll"><div className="cal" style={{ gridTemplateColumns: `88px repeat(14, minmax(16px, 1fr))` }}>
               <span />{days.map(d => <span key={d} className="d">{Number(d.slice(8))}</span>)}
-              {fleet.map(a => [<span key={a.id}>{a.registration}</span>, ...days.map(d => {
+              {fleet.map(a => [<span key={a.id} title={aircraftLabel(data, a.id)} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</span>, ...days.map(d => {
                 const fl = data.flights.find(f => f.aircraftId === a.id && f.date === d && f.status !== 'Annulé');
                 return <span key={a.id + d} className={'c' + (fl ? ' on' : '')} title={fl ? `${formatDate(d)} : ${fl.from} → ${fl.to}` : `${formatDate(d)} : libre`} />;
               })])}

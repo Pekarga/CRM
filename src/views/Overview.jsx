@@ -1,3 +1,4 @@
+import { aircraftLabel } from './Planning.jsx';
 import { useApp } from '../App.jsx';
 import { ACTIVITIES, isOpen, dealProbability, invoiceStatus, crewAlerts, formatDate, today, addDays } from '../lib/domain.js';
 import { Head, HBar, Empty } from '../components/ui.jsx';
@@ -39,7 +40,7 @@ export default function Overview() {
         </section>
         <section className="panel"><h2>Prochains vols</h2>
           {upcoming.length === 0 ? <p className="sub">Aucun vol planifié.</p> : <ul className="list">{upcoming.slice(0, 5).map(f => (
-            <li key={f.id} className="click" onClick={() => setTab('planning')}><span className="when">{formatDate(f.date)}</span><div>{f.from} → {f.to}<div className="sub">{byId('clients', f.clientId)?.name} · {byId('aircraft', f.aircraftId)?.registration || '—'}</div></div><span className="sub">{f.time}</span></li>
+            <li key={f.id} className="click" onClick={() => setTab('planning')}><span className="when">{formatDate(f.date)}</span><div>{f.from} → {f.to}<div className="sub">{byId('clients', f.clientId)?.name} · {aircraftLabel(data, f.aircraftId) || '—'}</div></div><span className="sub">{f.time}</span></li>
           ))}</ul>}
         </section>
         <section className="panel"><h2>À traiter</h2>

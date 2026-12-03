@@ -12,8 +12,9 @@ test('conversion entre devises', () => {
 
 test('format des montants', () => {
   assert.match(formatMoney(38500, 'EUR'), /^38\s500 €$/);
-  assert.match(formatMoney(9800000, 'USD'), /^9,8 M\$$/);
-  assert.match(formatMoney(6.4e9, 'XOF'), /^6,4 Md FCFA$/);
+  assert.match(formatMoney(9800000, 'USD'), /^9\s800\s000 \$$/);
+  assert.match(formatMoney(6.4e9, 'XOF'), /^6\s400\s000\s000 FCFA$/);
+  assert.match(formatMoney(9800000, 'USD', { compact: true }), /^9,8 M\$$/);
 });
 
 test('statut des factures', () => {

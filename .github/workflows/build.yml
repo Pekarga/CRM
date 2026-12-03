@@ -32,7 +32,8 @@ jobs:
             script: dist:win
             files: release/*.exe
             name: OneSkyCRM-Windows
-          - os: macos-latest
+          # Intel runner: the arm64 macOS pool was often out of capacity. The .dmg stays universal (Intel + Apple Silicon).
+          - os: macos-15-intel
             script: dist:mac
             files: release/*.dmg
             name: OneSkyCRM-macOS

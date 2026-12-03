@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const COLLECTIONS = ['clients', 'operators', 'aircraft', 'deals', 'flights', 'crew', 'quotes', 'invoices'];
+const COLLECTIONS = ['clients', 'operators', 'aircraft', 'deals', 'flights', 'crew', 'quotes', 'invoices', 'opAircraft', 'fbos'];
 
 function emptyData() {
   const data = {
@@ -13,7 +13,7 @@ function emptyData() {
       displayCurrency: 'EUR',
       activities: ['broker'],
       rates: { EUR: 1, USD: 1.16, XOF: 655.957 },
-      company: { name: 'AeroDesk', address: '', email: '', phone: '', footer: 'Devis valable 7 jours. Acompte de 50 % à la confirmation, solde avant le départ.' },
+      company: { name: 'One Sky', address: '', email: '', phone: '', footer: 'Devis valable 7 jours. Acompte de 50 % à la confirmation, solde avant le départ.' },
       counters: { quote: 0, invoice: 0 }
     }
   };
@@ -95,7 +95,7 @@ class Store {
 
   replaceAll(data) {
     const base = emptyData();
-    if (!data || typeof data !== 'object' || !Array.isArray(data.clients)) throw new Error('Fichier de sauvegarde AeroDesk invalide.');
+    if (!data || typeof data !== 'object' || !Array.isArray(data.clients)) throw new Error('Fichier de sauvegarde One Sky CRM invalide.');
     for (const c of COLLECTIONS) if (!Array.isArray(data[c])) data[c] = [];
     this.data = { ...base, ...data, settings: { ...base.settings, ...data.settings } };
     this.save();

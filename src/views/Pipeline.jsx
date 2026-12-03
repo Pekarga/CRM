@@ -18,8 +18,24 @@ export function dealFields(data) {
     { key: 'stage', label: 'Étape', type: 'select', numeric: true, options: v => ACTIVITIES[v.activity || 'broker'].stages.map((s, i) => ({ value: i, label: s })) },
     { key: 'closeDate', label: 'Échéance', type: 'date' },
     { key: 'probability', label: 'Probabilité (%), vide = selon l’étape', type: 'number' },
+    { key: 'depFboId', label: 'FBO au départ', type: 'select', blank: true, options: fboOptions(data) },
+    { key: 'arrFboId', label: 'FBO à l’arrivée', type: 'select', blank: true, options: fboOptions(data) },
     { key: 'note', label: 'Note', type: 'textarea' }
   ];
+}
+
+const fboOptions = data => [...data.fbos].sort((a, b) => (a.city || '').localeCompare(b.city || '', 'fr') || a.name.localeCompare(b.name, 'fr'))
+  .map(f => ({ value: f.id, label: `${f.city || '?'} · ${f.airport || ''} · ${f.name}` }));
+
+function FboLine({ label, fbo }) {
+  if (!fbo) return null;
+  return (
+    <div style={{ fontSize: 13, marginTop: 4 }}>{label} : <b>{fbo.name}</b> ({[fbo.airport, fbo.city].filter(Boolean).join(', ')})
+      {fbo.phone && <a href="#" style={{ color: 'inherit', marginLeft: 8, whiteSpace: 'nowrap' }} onClick={e => { e.preventDefault(); api.openExternal('tel:' + fbo.phone.replace(/[^+\d]/g, '')); }}>{fbo.phone}</a>}
+      {fbo.email && <a href="#" style={{ color: 'inherit', marginLeft: 8 }} onClick={e => { e.preventDefault(); api.openExternal('mailto:' + fbo.email); }}>{fbo.email}</a>}
+      {fbo.fees && <div style={{ opacity: .75 }}>Tarifs : {fbo.fees}</div>}
+    </div>
+  );
 }
 
 export function DealSheet({ deal, onClose }) {
@@ -69,6 +85,7 @@ export function DealSheet({ deal, onClose }) {
         <div>Pondéré<b>{native(d.amount * p / 100, d.currency)}</b></div>
       </div>
       {d.note && <p style={{ margin: '14px 0 0' }}>{d.note}</p>}
+      {(d.depFboId || d.arrFboId) && <div style={{ marginTop: 10 }}><FboLine label="Départ" fbo={byId('fbos', d.depFboId)} /><FboLine label="Arrivée" fbo={byId('fbos', d.arrFboId)} /></div>}
       {quotes.length > 0 && <p className="sub" style={{ color: 'inherit', opacity: .8, marginBottom: 0 }}>Devis : {quotes.map(q => <a key={q.id} href="#" style={{ color: 'inherit', marginRight: 10 }} onClick={e => { e.preventDefault(); setQuote(q); }}>{q.number} ({q.status})</a>)}</p>}
       {d.activity === 'broker' && <div style={{ marginTop: 16 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}><b style={{ fontSize: 15 }}>Cotations opérateurs</b><span className="spacer" /><button className="btn ghost small" disabled={!data.operators.length} onClick={() => setOq({ status: 'Demandée', currency: d.currency, date: today() })}>+ Ajouter</button></div>

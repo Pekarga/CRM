@@ -31,11 +31,11 @@ jobs:
           - os: windows-latest
             script: dist:win
             files: release/*.exe
-            name: AeroDesk-Windows
+            name: OneSkyCRM-Windows
           - os: macos-latest
             script: dist:mac
             files: release/*.dmg
-            name: AeroDesk-macOS
+            name: OneSkyCRM-macOS
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -77,8 +77,12 @@ jobs:
             echo "La version $TAG est déjà publiée."
             exit 0
           fi
+          # The app was called AeroDesk before 0.3.0: also publish the installers under the old
+          # names so download links shared earlier keep pointing at the latest version.
+          cp installers/OneSkyCRM-Setup.exe installers/AeroDesk-Setup.exe
+          cp installers/OneSkyCRM.dmg installers/AeroDesk.dmg
           gh release create "$TAG" installers/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "AeroDesk $TAG" \
-            --notes "Téléchargez AeroDesk-Setup.exe pour Windows ou AeroDesk.dmg pour macOS (Mac Intel et Apple Silicon). Application non signée : voir le README pour le premier lancement."
+            --title "One Sky CRM $TAG" \
+            --notes "Téléchargez OneSkyCRM-Setup.exe pour Windows ou OneSkyCRM.dmg pour macOS (Mac Intel et Apple Silicon). Application non signée : voir le README pour le premier lancement."

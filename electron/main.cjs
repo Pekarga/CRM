@@ -6,6 +6,10 @@ const { Store } = require('./store.cjs');
 // French date pickers and number formats whatever the system language.
 app.commandLine.appendSwitch('lang', 'fr-FR');
 
+// The app was called AeroDesk before 0.3.0. Keep reading and writing the same data folder,
+// so renaming the app to One Sky CRM does not lose any client, deal or operator.
+app.setPath('userData', path.join(app.getPath('appData'), 'AeroDesk'));
+
 let store;
 let win;
 
@@ -15,7 +19,7 @@ function createWindow() {
     height: 880,
     minWidth: 980,
     minHeight: 640,
-    title: 'AeroDesk',
+    title: 'One Sky CRM',
     backgroundColor: '#f2ece2',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -47,8 +51,8 @@ app.whenReady().then(() => {
   ipcMain.handle('db:export', async () => {
     const { canceled, filePath } = await dialog.showSaveDialog(win, {
       title: 'Exporter une sauvegarde',
-      defaultPath: `aerodesk-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`,
-      filters: [{ name: 'Sauvegarde AeroDesk', extensions: ['json'] }]
+      defaultPath: `onesky-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`,
+      filters: [{ name: 'Sauvegarde One Sky CRM', extensions: ['json'] }]
     });
     if (canceled || !filePath) return null;
     fs.writeFileSync(filePath, JSON.stringify(store.all(), null, 2));
@@ -58,7 +62,7 @@ app.whenReady().then(() => {
   ipcMain.handle('db:import', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       title: 'Restaurer une sauvegarde',
-      filters: [{ name: 'Sauvegarde AeroDesk', extensions: ['json'] }],
+      filters: [{ name: 'Sauvegarde One Sky CRM', extensions: ['json'] }],
       properties: ['openFile']
     });
     if (canceled || !filePaths.length) return null;

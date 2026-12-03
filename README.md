@@ -1,4 +1,4 @@
-# AeroDesk
+# One Sky CRM
 
 CRM de bureau pour broker en aviation d'affaires, pour Windows et macOS. Il est réglé pour le courtage de vols ; l'exploitation et la vente d'appareils peuvent s'activer dans Réglages.
 
@@ -14,7 +14,7 @@ CRM de bureau pour broker en aviation d'affaires, pour Windows et macOS. Il est 
 | Équipages | Heures de vol sur 28 jours (limite européenne de 100 h), échéances de licence et de visite médicale |
 | Finance | Encaissements, impayés par ancienneté, factures, devis et export PDF |
 | Croissance | Affaires conclues par activité, meilleurs clients, taux de réussite |
-| Flotte | Appareils exploités, partenaires, à vendre et vendus |
+| Flotte | Appareils des opérateurs de l'annuaire avec leur rayon d'action (km et NM, source citée), filtre « distance du vol » pour ne garder que les appareils capables de la faire sans escale ; vos propres appareils à part |
 | Réglages | En-tête des devis, taux du dollar, sauvegardes, données d'exemple |
 
 **Annuaire de départ :** 14 opérateurs réels (France, Autriche, Sénégal, Djibouti, Nigeria) sont ajoutés au premier lancement, chacun avec ses sources publiques et la date de vérification. Les audits de sécurité (ARGUS, Wyvern, IS-BAO) ne sont pas pré-remplis, faute de source confirmée : à vérifier sur les registres officiels. La fourchette de prix par catégorie vient du guide public de LunaJets (novembre 2026) et ne remplace pas la cotation de l'opérateur.
@@ -27,8 +27,8 @@ CRM de bureau pour broker en aviation d'affaires, pour Windows et macOS. Il est 
 
 Téléchargement direct de la dernière version, sans compte GitHub :
 
-- **Windows :** [AeroDesk-Setup.exe](https://github.com/Pekarga/CRM/releases/latest/download/AeroDesk-Setup.exe). Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur *Informations complémentaires*, puis *Exécuter quand même*.
-- **macOS :** [AeroDesk.dmg](https://github.com/Pekarga/CRM/releases/latest/download/AeroDesk.dmg) (Mac Intel et Apple Silicon). L'application n'est pas encore signée par Apple : au premier lancement, faites clic droit sur AeroDesk > *Ouvrir*. Si macOS indique que l'application est endommagée, lancez dans le Terminal `xattr -cr /Applications/AeroDesk.app`.
+- **Windows :** [OneSkyCRM-Setup.exe](https://github.com/Pekarga/CRM/releases/latest/download/OneSkyCRM-Setup.exe). Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur *Informations complémentaires*, puis *Exécuter quand même*.
+- **macOS :** [OneSkyCRM.dmg](https://github.com/Pekarga/CRM/releases/latest/download/OneSkyCRM.dmg) (Mac Intel et Apple Silicon). L'application n'est pas encore signée par Apple : au premier lancement, faites clic droit sur One Sky CRM > *Ouvrir*. Si macOS indique que l'application est endommagée, lancez dans le Terminal `xattr -cr "/Applications/One Sky CRM.app"`.
 
 Toutes les versions : [page des versions](https://github.com/Pekarga/CRM/releases). Pour publier une nouvelle version, augmentez `version` dans `package.json` sur la branche principale : GitHub fabrique les deux installateurs et crée la page de la version.
 

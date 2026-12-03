@@ -106,3 +106,5 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--line)}
 .lines td{padding:4px}
 .lines input{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 8px}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--pill);color:var(--pillink);padding:10px 18px;border-radius:999px;z-index:20;font-size:13.5px}
+.logo-img{height:26px;width:auto;display:block}
+@media (prefers-color-scheme:dark){.logo-img{filter:invert(1) hue-rotate(180deg)}}

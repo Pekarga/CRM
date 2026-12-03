@@ -1,7 +1,7 @@
 {
   "name": "aerodesk",
-  "productName": "AeroDesk",
-  "version": "0.2.0",
+  "productName": "One Sky CRM",
+  "version": "0.3.0",
   "description": "CRM de bureau pour l'aviation d'affaires : courtage, exploitation et vente d'appareils.",
   "author": "ABDEL",
   "private": true,
@@ -27,7 +27,7 @@
   },
   "build": {
     "appId": "com.aerodesk.crm",
-    "productName": "AeroDesk",
+    "productName": "One Sky CRM",
     "files": [
       "dist/**",
       "electron/**",
@@ -46,12 +46,12 @@
           ]
         }
       ],
-      "artifactName": "AeroDesk-Setup.${ext}"
+      "artifactName": "OneSkyCRM-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "AeroDesk"
+      "shortcutName": "One Sky CRM"
     },
     "mac": {
       "target": [
@@ -64,7 +64,7 @@
       ],
       "category": "public.app-category.business",
       "identity": null,
-      "artifactName": "AeroDesk.${ext}"
+      "artifactName": "OneSkyCRM.${ext}"
     },
     "publish": null
   }

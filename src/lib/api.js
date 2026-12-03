@@ -3,12 +3,12 @@
 
 function browserStandIn() {
   const KEY = 'aerodesk-dev-data';
-  const COLLECTIONS = ['clients', 'operators', 'aircraft', 'deals', 'flights', 'crew', 'quotes', 'invoices'];
+  const COLLECTIONS = ['clients', 'operators', 'aircraft', 'deals', 'flights', 'crew', 'quotes', 'invoices', 'opAircraft', 'fbos'];
   const empty = () => ({
     version: 1,
     settings: {
       displayCurrency: 'EUR', activities: ['broker'], rates: { EUR: 1, USD: 1.16, XOF: 655.957 },
-      company: { name: 'AeroDesk', address: '', email: '', phone: '', footer: 'Devis valable 7 jours. Acompte de 50 % à la confirmation, solde avant le départ.' },
+      company: { name: 'One Sky', address: '', email: '', phone: '', footer: 'Devis valable 7 jours. Acompte de 50 % à la confirmation, solde avant le départ.' },
       counters: { quote: 0, invoice: 0 }
     },
     ...Object.fromEntries(COLLECTIONS.map(c => [c, []]))

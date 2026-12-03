@@ -9,9 +9,9 @@ export default function Overview() {
   const { data, money, inCur, cur, byId, setTab, replaceAll, notify } = useApp();
   const isEmpty = ['clients', 'deals', 'flights', 'crew', 'aircraft', 'invoices'].every(k => data[k].length === 0);
   if (isEmpty) return (
-    <Empty title="Bienvenue dans AeroDesk"
+    <Empty title="Bienvenue dans One Sky CRM"
       text="Votre CRM est vide. Commencez par ajouter un client, ou chargez des données d'exemple pour découvrir chaque écran (vous pourrez les effacer dans Réglages)."
-      action="Charger les données d'exemple" onAction={async () => { await replaceAll(buildSample(data.settings, data.operators)); notify("Données d'exemple chargées."); }} />
+      action="Charger les données d'exemple" onAction={async () => { await replaceAll({ ...buildSample(data.settings, data.operators), opAircraft: data.opAircraft, fbos: data.fbos }); notify("Données d'exemple chargées."); }} />
   );
 
   const enabled = data.settings.activities || ['broker'];

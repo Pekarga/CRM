@@ -35,7 +35,7 @@ export default function Settings() {
           <div className="acts"><button className="btn" onClick={async () => { const n = Number(usd); if (!(n > 0)) return notify('Taux invalide.'); await setSettings({ rates: { ...data.settings.rates, USD: n } }); notify('Taux enregistré.'); }}>Enregistrer le taux</button></div>
         </section>
         <section className="panel"><h2>Activités suivies</h2>
-          <p className="sub">AeroDesk est réglé pour un broker. Cochez les autres activités si vous les exercez aussi : elles apparaîtront dans le Pipeline et la Vue d'ensemble.</p>
+          <p className="sub">One Sky CRM est réglé pour un broker. Cochez les autres activités si vous les exercez aussi : elles apparaîtront dans le Pipeline et la Vue d'ensemble.</p>
           <div className="checks">{Object.entries(ACTIVITIES).map(([k, a]) => {
             const list = data.settings.activities || ['broker'];
             const on = list.includes(k);
@@ -50,7 +50,7 @@ export default function Settings() {
             <button className="btn ghost" disabled={!isDesktop} onClick={() => api.openDataFolder()}>Ouvrir le dossier des données</button>
           </div>
           <div className="acts">
-            <button className="btn ghost" onClick={async () => { await replaceAll(buildSample(data.settings, data.operators)); notify("Données d'exemple chargées."); }}>Charger les données d'exemple</button>
+            <button className="btn ghost" onClick={async () => { await replaceAll({ ...buildSample(data.settings, data.operators), opAircraft: data.opAircraft, fbos: data.fbos }); notify("Données d'exemple chargées."); }}>Charger les données d'exemple</button>
             <ConfirmButton onConfirm={async () => { await replaceAll(empty); notify('Toutes les données ont été effacées.'); }}>Tout effacer</ConfirmButton>
           </div>
           <p className="sub">Charger l'exemple ou tout effacer remplace les données actuelles, sauf l'annuaire des opérateurs. Exportez une sauvegarde avant.</p>

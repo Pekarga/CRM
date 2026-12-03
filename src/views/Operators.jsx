@@ -4,6 +4,8 @@ import { api } from '../lib/api.js';
 import { formatDate } from '../lib/domain.js';
 import { AIRCRAFT_CATEGORIES, MARKET_RATES } from '../lib/operators-seed.js';
 import { Head, FormModal, Modal, Empty } from '../components/ui.jsx';
+import { TYPE_BY_KEY } from '../lib/aircraft-types.js';
+import { RangeCell } from './Fleet.jsx';
 
 export const OQ_STATUS = ['Demandée', 'Reçue', 'Retenue', 'Refusée'];
 
@@ -56,6 +58,7 @@ function OperatorSheet({ op, onClose, onEdit }) {
   const { data, save, money, cur, native } = useApp();
   const o = data.operators.find(x => x.id === op.id) || op;
   const range = marketRange(o.categories);
+  const fleet = data.opAircraft.filter(a => a.operatorId === o.id);
   const hist = operatorQuotes(data, o.id).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const row = (label, value) => value ? <div style={{ display: 'grid', gridTemplateColumns: '150px minmax(0,1fr)', gap: 12, padding: '6px 0', borderTop: '1px solid var(--line)' }}><span className="sub">{label}</span><span>{value}</span></div> : null;
   return (
@@ -72,6 +75,7 @@ function OperatorSheet({ op, onClose, onEdit }) {
       {row('CTA', [o.aocCountry, o.aocNumber].filter(Boolean).join(' · '))}
       {row('Flotte', o.fleet)}
       {row('Catégories', (o.categories || []).join(', '))}
+      {row('Appareils', fleet.length ? <table style={{ margin: 0 }}><tbody>{fleet.map(a => <tr key={a.id}><td>{TYPE_BY_KEY[a.typeKey]?.label || a.typeKey}{a.registration ? ` · ${a.registration}` : ''}{a.count > 1 ? ` × ${a.count}` : ''}</td><td><RangeCell type={TYPE_BY_KEY[a.typeKey]} /></td></tr>)}</tbody></table> : null)}
       {row('Particularités', o.specialties)}
       {row('Zones', o.regions)}
       {row('Sécurité', o.safety || <span className="warn">Non vérifiée : consulter les registres ARGUS et Wyvern</span>)}
@@ -143,6 +147,7 @@ export default function Operators() {
         onSave={v => save('operators', v)}
         onDelete={form.id ? async () => {
           if (operatorQuotes(data, form.id).length) throw new Error('cet opérateur a des cotations dans vos affaires');
+          for (const a of data.opAircraft.filter(x => x.operatorId === form.id)) await remove('opAircraft', a.id);
           await remove('operators', form.id); setView(null);
         } : null} />}
     </>

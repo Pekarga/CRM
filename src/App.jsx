@@ -10,14 +10,16 @@ import Finance from './views/Finance.jsx';
 import Growth from './views/Growth.jsx';
 import Fleet from './views/Fleet.jsx';
 import Operators from './views/Operators.jsx';
-import { OPERATOR_SEED } from './lib/operators-seed.js';
+import Fbos from './views/Fbos.jsx';
+import { DIRECTORY_VERSION, mergeDirectory } from './lib/directory.js';
+import logoUrl from './assets/logo.png';
 import Settings from './views/Settings.jsx';
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
 
 const TABS = [
-  ['overview', "Vue d'ensemble", Overview], ['pipeline', 'Pipeline', Pipeline], ['operators', 'Opérateurs', Operators], ['clients', 'Clients', Clients],
+  ['overview', "Vue d'ensemble", Overview], ['pipeline', 'Pipeline', Pipeline], ['operators', 'Opérateurs', Operators], ['fbo', 'FBO', Fbos], ['clients', 'Clients', Clients],
   ['planning', 'Planning', Planning], ['crew', 'Équipages', Crew], ['finance', 'Finance', Finance],
   ['growth', 'Croissance', Growth], ['fleet', 'Flotte', Fleet], ['settings', 'Réglages', Settings]
 ];
@@ -30,12 +32,9 @@ export default function App() {
 
   useEffect(() => {
     api.all().then(async d => {
-      // First launch of a version with the directory: add the starting list of operators once.
-      if (!d.settings.operatorsSeeded) {
-        const ids = new Set(d.operators.map(o => o.name.toLowerCase()));
-        const add = OPERATOR_SEED.filter(o => !ids.has(o.name.toLowerCase())).map(o => ({ ...o, id: crypto.randomUUID(), createdAt: new Date().toISOString() }));
-        d = await api.replaceAll({ ...d, operators: [...d.operators, ...add], settings: { ...d.settings, operatorsSeeded: true } });
-      }
+      // Add the operator directory and its fleets once per directory version, without touching
+      // anything the user changed: existing operators only get fields that are still empty.
+      if ((d.settings.directoryVersion || 0) < DIRECTORY_VERSION) d = await api.replaceAll(mergeDirectory(d));
       setData(d);
     }).catch(e => setLoadError(String(e.message || e)));
   }, []);
@@ -71,7 +70,7 @@ export default function App() {
     <Ctx.Provider value={ctx}>
       <div className="app">
         <div className="top">
-          <div className="brand"><div className="logo"><svg width="17" height="17" viewBox="0 0 24 24"><path d="M2 13l8-2 5-8h2l-2 8 5 1 2-3h2l-1 5 1 5h-2l-2-3-5 1 2 8h-2l-5-8-8-2z" fill="var(--pillink)" /></svg></div>AeroDesk</div>
+          <div className="brand"><img src={logoUrl} alt="One Sky, Many Worlds" className="logo-img" /><span className="sub" style={{ fontWeight: 600 }}>CRM</span></div>
           <nav className="tabs" role="tablist">
             {TABS.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}
           </nav>

@@ -11,6 +11,7 @@ import Growth from './views/Growth.jsx';
 import Fleet from './views/Fleet.jsx';
 import Operators from './views/Operators.jsx';
 import Fbos from './views/Fbos.jsx';
+import { QUOTE_STATUS_OLD } from './components/Quote.jsx';
 import { DIRECTORY_VERSION, mergeDirectory } from './lib/directory.js';
 import logoUrl from './assets/logo.png';
 import Settings from './views/Settings.jsx';
@@ -19,8 +20,8 @@ const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
 
 const TABS = [
-  ['overview', "Vue d'ensemble", Overview], ['pipeline', 'Pipeline', Pipeline], ['operators', 'Opérateurs', Operators], ['fbo', 'FBO', Fbos], ['clients', 'Clients', Clients],
-  ['planning', 'Planning', Planning], ['crew', 'Équipages', Crew], ['finance', 'Finance', Finance],
+  ['overview', "Vue d'ensemble", Overview], ['pipeline', 'Devis', Pipeline], ['operators', 'Opérateurs', Operators], ['fbo', 'FBO', Fbos], ['clients', 'Clients', Clients],
+  ['planning', 'Planning', Planning], ['crew', 'Équipages', Crew], ['finance', 'Suivi des devis', Finance],
   ['growth', 'Croissance', Growth], ['fleet', 'Flotte', Fleet], ['settings', 'Réglages', Settings]
 ];
 
@@ -35,6 +36,8 @@ export default function App() {
       // Add the operator directory and its fleets once per directory version, without touching
       // anything the user changed: existing operators only get fields that are still empty.
       if ((d.settings.directoryVersion || 0) < DIRECTORY_VERSION) d = await api.replaceAll(mergeDirectory(d));
+      // Quote statuses were renamed in 0.5.0 (Brouillon → Devis, Accepté → Validé).
+      if (d.quotes.some(q => QUOTE_STATUS_OLD[q.status])) d = await api.replaceAll({ ...d, quotes: d.quotes.map(q => QUOTE_STATUS_OLD[q.status] ? { ...q, status: QUOTE_STATUS_OLD[q.status] } : q) });
       setData(d);
     }).catch(e => setLoadError(String(e.message || e)));
   }, []);

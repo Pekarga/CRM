@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../App.jsx';
 import { CURRENCIES, invoiceStatus, invoiceAgeBucket, monthKeys, monthLabel, quoteTotal, formatDate, today, addDays } from '../lib/domain.js';
 import { Head, HBar, FormModal } from '../components/ui.jsx';
-import { QuoteEditor, exportQuotePdf } from '../components/Quote.jsx';
+import { QuoteEditor, exportQuotePdf, QUOTE_STATUS } from '../components/Quote.jsx';
 import { api } from '../lib/api.js';
 
 const ST_CLASS = { 'Payée': 'paid', 'À venir': 'due', 'En retard': 'late' };
@@ -36,6 +36,7 @@ export default function Finance() {
   const [filter, setFilter] = useState('Toutes');
   const [inv, setInv] = useState(null);
   const [quote, setQuote] = useState(null);
+  const [qf, setQf] = useState('Devis');
   const sum = list => list.reduce((s, i) => s + inCur(i.amount, i.currency), 0);
   const withSt = data.invoices.map(i => ({ ...i, st: invoiceStatus(i) }));
   const months = monthKeys(6);
@@ -45,6 +46,11 @@ export default function Finance() {
   const buckets = [0, 1, 2, 3].map(b => sum(unpaid.filter(i => invoiceAgeBucket(i) === b)));
   const list = withSt.filter(i => filter === 'Toutes' || i.st === filter).sort((a, b) => (b.issueDate || '').localeCompare(a.issueDate || ''));
   const thisMonth = today().slice(0, 7);
+  const qsum = list => list.reduce((s, q) => s + inCur(quoteTotal(q), q.currency), 0);
+  const byStatus = st => data.quotes.filter(q => q.status === st);
+  const QF = [['Devis', 'Devis'], ['Envoyé', 'Envoyés'], ['Validé', 'Validés'], ['Effectué', 'Effectués'], ['Refusé', 'Refusés'], ['', 'Tous']];
+  const quotes = data.quotes.filter(q => !qf || q.status === qf).sort((a, b) => (b.number || '').localeCompare(a.number || ''));
+  const ST_Q = { 'Devis': 'due', 'Envoyé': 'due', 'Validé': 'paid', 'Effectué': 'paid', 'Refusé': 'late' };
 
   const fields = [
     { key: 'clientId', label: 'Client', type: 'select', required: true, blank: true, options: data.clients.map(c => ({ value: c.id, label: c.name })) },
@@ -58,11 +64,33 @@ export default function Finance() {
 
   return (
     <>
-      <Head title="Finance" kpis={[
-        { value: money(sum(withSt.filter(i => i.paidDate?.startsWith(thisMonth))), cur), label: 'encaissé ce mois-ci' },
-        { value: money(sum(withSt.filter(i => i.st === 'À venir')), cur), label: 'à encaisser' },
-        { value: money(sum(withSt.filter(i => i.st === 'En retard')), cur), label: 'en retard', tag: withSt.filter(i => i.st === 'En retard').length || null }
+      <Head title="Suivi des devis" kpis={[
+        { value: byStatus('Devis').length, label: `devis à envoyer · ${money(qsum(byStatus('Devis')), cur)}` },
+        { value: byStatus('Envoyé').length, label: `envoyés · ${money(qsum(byStatus('Envoyé')), cur)}` },
+        { value: byStatus('Validé').length, label: `validés · ${money(qsum(byStatus('Validé')), cur)}` },
+        { value: byStatus('Effectué').length, label: `effectués · ${money(qsum(byStatus('Effectué')), cur)}` }
       ]} />
+      <div className="panel">
+        <div className="bar"><h2 style={{ margin: 0 }}>Devis</h2>
+          <div className="seg">{QF.map(([v, l]) => <button key={l} aria-pressed={v === qf} onClick={() => setQf(v)}>{l}{v ? ` (${byStatus(v).length})` : ''}</button>)}</div>
+          <span className="spacer" /><button className="btn" disabled={!data.clients.length} onClick={() => setQuote({ date: today(), validityDays: 7, currency: data.settings.displayCurrency, status: 'Devis', lines: [{ label: '', amount: '' }] })}>+ Nouveau devis</button></div>
+        <div className="scroll"><table>
+          <thead><tr><th>N°</th><th>Client</th><th>Trajet</th><th>Date du vol</th><th className="n">Total</th><th>Statut</th><th /></tr></thead>
+          <tbody>{quotes.map(q => {
+            const i = QUOTE_STATUS.indexOf(q.status), next = q.status !== 'Refusé' ? QUOTE_STATUS[i + 1] : null;
+            return (
+              <tr key={q.id} className="click" onClick={() => setQuote(q)}>
+                <td>{q.number}</td><td>{byId('clients', q.clientId)?.name}</td><td>{q.route}</td><td>{formatDate(q.flightDate || q.date, true)}</td>
+                <td className="n">{money(quoteTotal(q), q.currency)}</td><td><span className={'st ' + (ST_Q[q.status] || 'due')}>{q.status}</span></td>
+                <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                  {next && next !== 'Refusé' && <button className="btn small" onClick={e => { e.stopPropagation(); save('quotes', { id: q.id, status: next }); notify(`Devis ${q.number} : ${next}.`); }}>Passer à : {next}</button>}
+                  <button className="btn ghost small" style={{ marginLeft: 4 }} onClick={e => { e.stopPropagation(); exportQuotePdf(q, data, notify); }}>PDF</button>
+                </td>
+              </tr>
+            );
+          })}</tbody></table></div>
+        {quotes.length === 0 && <p className="sub">{data.quotes.length ? 'Aucun devis à ce statut.' : 'Aucun devis. Créez-en un depuis l’onglet Devis, à partir du trajet et du nombre de passagers.'}</p>}
+      </div>
       <div className="grid">
         <section className="panel"><h2>Trésorerie sur 6 mois</h2><p className="sub" style={{ marginTop: -6 }}>Encaissé (trait plein) et facturé (pointillé)</p>
           <CashChart months={months} collected={collected} invoiced={invoiced} cur={cur} money={money} /></section>
@@ -85,19 +113,6 @@ export default function Finance() {
             </tr>
           ))}</tbody></table></div>
         {list.length === 0 && <p className="sub">Aucune facture.</p>}
-      </div>
-      <div className="panel">
-        <div className="bar"><h2 style={{ margin: 0 }}>Devis</h2><span className="spacer" /><button className="btn" disabled={!data.clients.length} onClick={() => setQuote({ date: today(), validityDays: 7, currency: data.settings.displayCurrency, status: 'Brouillon', lines: [{ label: '', amount: '' }] })}>+ Nouveau devis</button></div>
-        <div className="scroll"><table>
-          <thead><tr><th>N°</th><th>Client</th><th>Trajet</th><th>Date</th><th className="n">Total</th><th>Statut</th><th /></tr></thead>
-          <tbody>{[...data.quotes].sort((a, b) => (b.number || '').localeCompare(a.number || '')).map(q => (
-            <tr key={q.id} className="click" onClick={() => setQuote(q)}>
-              <td>{q.number}</td><td>{byId('clients', q.clientId)?.name}</td><td>{q.route}</td><td>{formatDate(q.date, true)}</td>
-              <td className="n">{money(quoteTotal(q), q.currency)}</td><td>{q.status}</td>
-              <td><button className="btn ghost small" onClick={e => { e.stopPropagation(); exportQuotePdf(q, data, notify); }}>PDF</button></td>
-            </tr>
-          ))}</tbody></table></div>
-        {data.quotes.length === 0 && <p className="sub">Aucun devis. Créez-en un ici ou depuis une affaire du Pipeline.</p>}
       </div>
       {quote && <QuoteEditor initial={quote} onClose={() => setQuote(null)} />}
       {inv && <FormModal title={inv.id ? `Facture ${inv.number}` : 'Nouvelle facture'} fields={fields} initial={inv} onClose={() => setInv(null)}

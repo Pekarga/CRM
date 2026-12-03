@@ -4,6 +4,7 @@ import { api } from '../lib/api.js';
 import { AIRCRAFT_TYPES, TYPE_BY_KEY, rangeKm, NM_TO_KM, CABIN, CABIN_SOURCE, FT_TO_M, standUp, AMENITIES, AMENITY_SOURCE } from '../lib/aircraft-types.js';
 import { AIRCRAFT_CATEGORIES } from '../lib/operators-seed.js';
 import { Head, FormModal, Empty, Modal } from '../components/ui.jsx';
+import { AircraftVisual } from '../components/AircraftVisual.jsx';
 
 const MAX_NM = Math.max(...AIRCRAFT_TYPES.map(t => t.rangeNm || 0));
 const km = n => n.toLocaleString('fr-FR');
@@ -46,35 +47,34 @@ export function AircraftForm({ initial, onClose }) {
     onSave={v => save('opAircraft', v)} onDelete={initial.id ? () => remove('opAircraft', initial.id) : null} />;
 }
 
-// One aircraft model of an operator: range, passengers, Wi-Fi, cabin and lavatory, each with its source.
-function ModelCard({ a, need, onEdit }) {
+// One aircraft model of an operator, as a card: photo on top, range, passengers, Wi-Fi, cabin and lavatory below.
+export function ModelCard({ a, need, onEdit, extra }) {
   const type = TYPE_BY_KEY[a.typeKey];
   const cab = CABIN[a.typeKey];
   const am = AMENITIES[type?.category];
   const up = standUp(cab);
-  const line = (label, value) => <div style={{ display: 'grid', gridTemplateColumns: '120px minmax(0,1fr)', gap: 10, padding: '5px 0', borderTop: '1px solid var(--line)' }}><span className="sub">{label}</span><span>{value}</span></div>;
+  const spec = (label, value) => <div className="spec"><span>{label}</span><span>{value}</span></div>;
   return (
-    <div className="panel" style={{ marginBottom: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
-        <b style={{ fontSize: 15.5 }}>{type?.label || a.typeKey}</b>
-        <span className="sub">{[type?.category, a.registration, a.count ? `${a.count} appareil${a.count > 1 ? 's' : ''}` : 'nombre non publié'].filter(Boolean).join(' · ')}</span>
-        <span className="spacer" />
-        <button className="btn ghost small" onClick={onEdit}>Modifier</button>
+    <div className="ac-card">
+      <AircraftVisual type={type} editable height={170} />
+      <div className="body">
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+          <b style={{ fontSize: 15.5 }}>{type?.label || a.typeKey}</b>
+          <span className="spacer" />
+          {onEdit && <button className="btn ghost small" onClick={onEdit}>Modifier</button>}
+        </div>
+        <div className="sub" style={{ marginBottom: 4 }}>{[type?.category, a.registration, a.count ? `${a.count} appareil${a.count > 1 ? 's' : ''}` : 'nombre non publié'].filter(Boolean).join(' · ')}</div>
+        {extra}
+        {spec('Rayon d’action', <RangeCell type={type} need={need} />)}
+        {spec('Passagers', type?.seats ? `jusqu’à ${type.seats} places` : <span className="sub">à compléter</span>)}
+        {spec('Wi-Fi', a.wifi ? <span className={a.wifi === 'Oui' ? 'pill-ok' : 'pill-no'}>{a.wifi} (confirmé)</span> : <>à confirmer{am ? <div className="sub">Habituel : {am.wifi}</div> : null}</>)}
+        {spec('Cabine', cab ? <>H {cm(cab.h)} cm · l {cm(cab.w)} cm · L {m1(cab.l)} m<div className="sub">{up ? 'On s’y tient debout' : 'On ne s’y tient pas debout'}{cab.vol ? ` · ${km(Math.round(cab.vol * 0.0283168))} m³` : ''}</div></> : <span className="sub">à compléter</span>)}
+        {spec('Toilettes', am ? <>{am.lav}<div className="sub">habituel, à confirmer</div></> : <span className="sub">à confirmer avec l’opérateur</span>)}
+        {a.notes && spec('Notes', a.notes)}
+        <p className="sub" style={{ margin: '6px 0 0', fontSize: 11.5 }}>
+          Sources : {type?.source ? <Link href={type.source.url}>rayon</Link> : null}{cab ? <> · <Link href={CABIN_SOURCE.url}>cabine</Link></> : null}{am ? <> · <Link href={AMENITY_SOURCE.url}>Wi-Fi et toilettes</Link></> : null}
+        </p>
       </div>
-      {line('Rayon d’action', <RangeCell type={type} need={need} />)}
-      {line('Passagers', type?.seats ? `jusqu’à ${type.seats} places` : <span className="sub">à compléter</span>)}
-      {line('Wi-Fi', a.wifi ? `${a.wifi} (confirmé par l’opérateur)` : <>selon l’appareil, à confirmer avec l’opérateur{am ? <div className="sub">Habituel pour cette catégorie : {am.wifi}</div> : null}</>)}
-      {line('Cabine', cab ? <>
-        hauteur {cm(cab.h)} cm · largeur {cm(cab.w)} cm · longueur {m1(cab.l)} m{cab.vol ? ` · volume ${km(Math.round(cab.vol * 0.0283168))} m³` : ''}
-        <div className="sub">{up ? 'On peut s’y tenir debout.' : 'On ne s’y tient pas debout.'}{cab.note ? ` ${cab.note}.` : ''}</div>
-      </> : <span className="sub">à compléter</span>)}
-      {line('Toilettes', am ? <>{am.lav}<div className="sub">Habituel pour cette catégorie, à confirmer selon l’appareil.</div></> : <span className="sub">selon l’appareil, à confirmer avec l’opérateur</span>)}
-      {a.notes && line('Notes', a.notes)}
-      <p className="sub" style={{ margin: '6px 0 0' }}>
-        Sources : rayon {type?.source ? <Link href={type.source.url}>{type.source.label}</Link> : '—'}{type?.basis ? ` (${type.basis})` : ''}
-        {cab ? <> · cabine <Link href={CABIN_SOURCE.url}>{CABIN_SOURCE.label}</Link></> : null}
-        {am ? <> · Wi-Fi et toilettes <Link href={AMENITY_SOURCE.url}>{AMENITY_SOURCE.label}</Link></> : null}
-      </p>
     </div>
   );
 }
@@ -86,9 +86,9 @@ export function OperatorAircraftModal({ op, need = 0, onClose }) {
     .sort((a, b) => (TYPE_BY_KEY[b.typeKey]?.rangeNm || 0) - (TYPE_BY_KEY[a.typeKey]?.rangeNm || 0));
   if (form) return <AircraftForm initial={form} onClose={() => setForm(null)} />;
   return (
-    <Modal title={`Appareils de ${op.name}`} kicker={[op.city, op.country].filter(Boolean).join(' · ')} onClose={onClose} className="wide">
+    <Modal title={`Appareils de ${op.name}`} kicker={[op.city, op.country].filter(Boolean).join(' · ')} onClose={onClose} className="wide xl">
       {fleet.length === 0 ? <p className="sub">Aucun appareil renseigné pour cet opérateur.{op.fleet ? ` Flotte annoncée : ${op.fleet}` : ''}</p>
-        : fleet.map(a => <ModelCard key={a.id} a={a} need={need} onEdit={() => setForm(a)} />)}
+        : <div className="ac-grid">{fleet.map(a => <ModelCard key={a.id} a={a} need={need} onEdit={() => setForm(a)} />)}</div>}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
         <button className="btn ghost" onClick={() => setForm({ operatorId: op.id, count: 1 })}>+ Ajouter un appareil</button>
         <span className="sub">Rayon d’action sans vent avec réserves réglementaires. 1 NM = 1,852 km.</span>

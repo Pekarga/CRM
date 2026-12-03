@@ -5,7 +5,9 @@ import { CURRENCIES, DEFAULT_QUOTE_LINES, quoteTotal, today, formatMoney } from 
 import { quoteHtml } from '../lib/quotePdf.js';
 import { Modal, ConfirmButton } from './ui.jsx';
 
-export const QUOTE_STATUS = ['Brouillon', 'Envoyé', 'Accepté', 'Refusé'];
+// Order of a quote's life, as shown in « Suivi des devis ».
+export const QUOTE_STATUS = ['Devis', 'Envoyé', 'Validé', 'Effectué', 'Refusé'];
+export const QUOTE_STATUS_OLD = { 'Brouillon': 'Devis', 'Accepté': 'Validé' };
 
 export async function exportQuotePdf(q, data, notify) {
   const client = data.clients.find(c => c.id === q.clientId);
@@ -18,7 +20,7 @@ export async function exportQuotePdf(q, data, notify) {
 export function quoteFromDeal(deal) {
   return {
     dealId: deal.id, clientId: deal.clientId, date: today(), validityDays: 7, currency: deal.currency || 'EUR',
-    route: deal.title, flightDate: deal.closeDate, aircraftLabel: '', passengers: '', status: 'Brouillon', notes: '',
+    route: deal.title, flightDate: deal.closeDate, aircraftLabel: '', passengers: '', status: 'Devis', notes: '',
     lines: DEFAULT_QUOTE_LINES.map(([label, share]) => ({ label, amount: Math.round((Number(deal.amount) || 0) * share) }))
   };
 }

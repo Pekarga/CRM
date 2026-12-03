@@ -81,7 +81,7 @@ export function buildSample(settings, operators = []) {
     qn++;
     return stamp({ number: `D-${year}-${String(qn).padStart(4, '0')}`, dealId: deal.id, clientId: deal.clientId, date: d(-3), validityDays: 7, currency: deal.currency, route: deal.title, aircraftLabel: 'Citation XLS+ ou équivalent', flightDate: deal.closeDate, passengers: 6, status, lines: DEFAULT_QUOTE_LINES.map(([label, share]) => ({ label, amount: Math.round(deal.amount * share) })) });
   };
-  const quotes = [quoteFor('Paris – New York', 'Envoyé'), quoteFor('Paris – Milan', 'Accepté'), quoteFor('Lyon – Ibiza', 'Accepté')];
+  const quotes = [quoteFor('Paris – New York', 'Envoyé'), quoteFor('Paris – Milan', 'Validé'), quoteFor('Lyon – Ibiza', 'Effectué')];
 
   const invoices = [
     ['Nordfjord Capital', 23900, 'EUR', -5, 25, null],

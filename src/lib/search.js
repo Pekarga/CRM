@@ -1,0 +1,98 @@
+// Finds the operator aircraft that fit a trip: passengers, non-stop range, cabin needs, and how far
+// the operator's base is from the departure airport. No UI code here, so it can be tested on its own.
+import { AIRPORTS } from './airports-data.js';
+import { TYPE_BY_KEY, rangeKm, AMENITIES } from './aircraft-types.js';
+
+const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+// French city names that OurAirports spells in English.
+const FR_CITY = {
+  'geneve': 'geneva', 'londres': 'london', 'bruxelles': 'brussels', 'lisbonne': 'lisbon', 'vienne': 'vienna',
+  'barcelone': 'barcelona', 'seville': 'sevilla', 'athenes': 'athens', 'le cap': 'cape town', 'alger': 'algiers',
+  'dubai': 'dubai', 'pekin': 'beijing', 'varsovie': 'warsaw', 'copenhague': 'copenhagen', 'venise': 'venice',
+  'florence': 'florence', 'naples': 'naples', 'edimbourg': 'edinburgh', 'moscou': 'moscow', 'le caire': 'cairo',
+  'tripoli': 'tripoli', 'tanger': 'tangier', 'fes': 'fez', 'bale': 'basel', 'munich': 'munich', 'cologne': 'cologne',
+  'francfort': 'frankfurt', 'rome': 'rome', 'milan': 'milan', 'turin': 'turin', 'nouvelle-orleans': 'new orleans',
+  'la mecque': 'jeddah', 'djeddah': 'jeddah', 'riyad': 'riyadh', 'doha': 'doha', 'koweit': 'kuwait', 'mascate': 'muscat',
+  'new york': 'new york', 'sao paulo': 'sao paulo', 'mexico': 'mexico city', 'singapour': 'singapore'
+};
+
+const rows = AIRPORTS.map(([code, iata, name, city, country, lat, lon, large]) =>
+  ({ code, iata, name, city, country, lat, lon, large: !!large, key: fold(`${city} ${name}`) }));
+const byCode = new Map();
+for (const a of rows) { byCode.set(a.code.toUpperCase(), a); if (a.iata && !byCode.has(a.iata.toUpperCase())) byCode.set(a.iata.toUpperCase(), a); }
+
+// Airport from an ICAO or IATA code, or from a city or airport name (largest airport first).
+export function findAirport(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return null;
+  const code = raw.toUpperCase().match(/^[A-Z0-9]{3,4}$/) ? byCode.get(raw.toUpperCase()) : null;
+  if (code) return code;
+  const inParens = raw.match(/\b([A-Z]{4})\b/);
+  if (inParens && byCode.has(inParens[1])) return byCode.get(inParens[1]);
+  let q = fold(raw.split(/[,(;]/)[0]);
+  q = FR_CITY[q] || q;
+  if (q.length < 3) return null;
+  const hits = rows.filter(a => fold(a.city) === q || fold(a.city).split('/').includes(q));
+  const pool = hits.length ? hits : rows.filter(a => a.key.includes(q));
+  return pool.sort((a, b) => b.large - a.large)[0] || null;
+}
+
+export function suggestAirports(text, n = 8) {
+  const q = fold(text);
+  if (q.length < 2) return [];
+  const qq = FR_CITY[q] || q;
+  return rows.filter(a => a.code.toLowerCase().startsWith(q) || (a.iata || '').toLowerCase() === q || a.key.includes(qq))
+    .sort((a, b) => b.large - a.large).slice(0, n);
+}
+
+export const airportLabel = a => a ? `${a.city || a.name} · ${a.code}${a.iata ? ' / ' + a.iata : ''}` : '';
+
+// Great-circle distance in km.
+export function distanceKm(a, b) {
+  if (!a || !b) return null;
+  const R = 6371, r = x => x * Math.PI / 180;
+  const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lon - a.lon) / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(h)));
+}
+
+// Base airport of an operator: first ICAO code in its airports, else its city.
+export function operatorBase(op) {
+  const codes = String(op?.airports || '').match(/\b[A-Z]{4}\b/g) || [];
+  for (const c of codes) if (byCode.has(c)) return byCode.get(c);
+  for (const part of String(op?.city || '').split(/[;,]/)) { const a = findAirport(part); if (a) return a; }
+  return null;
+}
+
+// Margin kept on the published maximum range: wind, load and reserves reduce the real distance.
+export const RANGE_MARGIN = 1.1;
+
+// needs: { pax, wifi, lav, catering }. Each answer is 'oui', 'non' or 'à confirmer'.
+export function matchAircraft(data, { from, to, pax = 0, wifi = false, lav = false }) {
+  const dep = findAirport(from), arr = findAirport(to);
+  const dist = distanceKm(dep, arr);
+  const ops = Object.fromEntries(data.operators.map(o => [o.id, o]));
+  const bases = {};
+  const out = [];
+  for (const a of data.opAircraft) {
+    const op = ops[a.operatorId];
+    const type = TYPE_BY_KEY[a.typeKey];
+    if (!op || !type) continue;
+    const seats = type.seats;
+    if (pax && seats && seats < pax) continue;
+    const range = rangeKm(type);
+    const nonStop = dist == null || range == null ? null : range >= dist * RANGE_MARGIN;
+    const am = AMENITIES[type.category];
+    const wifiOk = a.wifi === 'Oui' ? 'oui' : a.wifi === 'Non' ? 'non' : 'à confirmer';
+    if (wifi && wifiOk === 'non') continue;
+    const lavOk = !am ? 'à confirmer' : type.category === 'Jet très léger' ? 'non' : 'oui';
+    if (lav && lavOk === 'non') continue;
+    if (!(op.id in bases)) bases[op.id] = operatorBase(op);
+    const base = bases[op.id];
+    const reposition = dep && base ? distanceKm(base, dep) : null;
+    out.push({ aircraft: a, op, type, seats, range, nonStop, wifiOk, lavOk, base, reposition, paxUnknown: !seats });
+  }
+  const rank = r => (r.nonStop === true ? 0 : r.nonStop == null ? 1 : 2);
+  out.sort((x, y) => rank(x) - rank(y) || (x.reposition ?? 1e9) - (y.reposition ?? 1e9) || (x.range ?? 1e9) - (y.range ?? 1e9));
+  return { dep, arr, dist, results: out };
+}

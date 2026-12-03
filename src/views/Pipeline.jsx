@@ -5,6 +5,7 @@ import { api } from '../lib/api.js';
 import { OQ_STATUS, Stars } from './Operators.jsx';
 import { Head, Modal, FormModal } from '../components/ui.jsx';
 import { QuoteEditor, quoteFromDeal } from '../components/Quote.jsx';
+import QuoteSearch from './QuoteSearch.jsx';
 
 export const STAGE_COLORS = [['var(--s0)', '#1c1b19'], ['var(--s1)', '#fff'], ['var(--s2)', '#fff'], ['var(--s3)', '#fff'], ['var(--s4)', '#1c1b19']];
 
@@ -134,17 +135,19 @@ export default function Pipeline() {
 
   return (
     <>
-      <Head title="Pipeline" kpis={[
-        { value: money(total(openDeals), data.settings.displayCurrency), label: 'pipeline ouvert' },
+      <Head title="Devis" kpis={[
+        { value: money(total(openDeals), data.settings.displayCurrency), label: 'demandes en cours' },
         { value: money(openDeals.reduce((s, d) => s + inCur(d.amount, d.currency) * dealProbability(d) / 100, 0), data.settings.displayCurrency), label: 'montant pondéré' },
         { value: openDeals.filter(d => d.closeDate && d.closeDate <= monthEnd).length, label: 'à conclure ce mois-ci' }
       ]} />
+      <QuoteSearch />
+      <h2 style={{ margin: '8px 0 10px' }}>Demandes en cours</h2>
       <div className="bar">
         {enabled.length > 1 && <div className="seg">{enabled.map(k => <button key={k} aria-pressed={k === act} onClick={() => setAct(k)}>{ACTIVITIES[k].label}</button>)}</div>}
         <input className="search" placeholder="Rechercher une affaire ou un client" value={q} onChange={e => setQ(e.target.value)} />
         <label className="sub" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={showLost} onChange={e => setShowLost(e.target.checked)} />Afficher les affaires perdues</label>
         <span className="spacer" />
-        <button className="btn" disabled={!data.clients.length} onClick={() => setAdding(true)}>+ Nouvelle affaire</button>
+        <button className="btn" disabled={!data.clients.length} onClick={() => setAdding(true)}>+ Nouvelle demande</button>
       </div>
       <div className="board">
         {ACTIVITIES[act].stages.map((s, i) => {
@@ -167,9 +170,9 @@ export default function Pipeline() {
           );
         })}
       </div>
-      {data.clients.length === 0 && <p className="sub">Ajoutez d'abord un client (onglet Clients) pour créer une affaire.</p>}
+      {data.clients.length === 0 && <p className="sub">Ajoutez d'abord un client (onglet Clients) pour créer une demande.</p>}
       {open && <DealSheet deal={open} onClose={() => setOpen(null)} />}
-      {adding && <FormModal title="Nouvelle affaire" fields={dealFields(data)} initial={{ activity: act, stage: 0, currency: data.settings.displayCurrency, closeDate: '', amount: '' }}
+      {adding && <FormModal title="Nouvelle demande" fields={dealFields(data)} initial={{ activity: act, stage: 0, currency: data.settings.displayCurrency, closeDate: '', amount: '' }}
         onClose={() => setAdding(false)} onSave={v => save('deals', { ...v, lost: false, probability: v.probability === '' ? undefined : v.probability })} />}
     </>
   );

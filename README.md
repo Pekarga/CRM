@@ -7,15 +7,15 @@ CRM de bureau pour broker en aviation d'affaires, pour Windows et macOS. Il est 
 | Onglet | Contenu |
 | --- | --- |
 | Vue d'ensemble | Affaires en cours, montant pondéré, prochains vols, factures en retard, devis à relancer, alertes équipage |
-| Pipeline | Tableau des demandes de vol, cartes déplaçables d'une étape à l'autre, fiche d'affaire avec les cotations des opérateurs sollicités et la marge, création de devis |
+| Devis | Nouveau devis à partir du départ, de l'arrivée et du nombre de passagers : distance calculée, opérateurs dont un appareil convient (places, rayon d'action, Wi-Fi, toilettes, catering), classés par vol sans escale et proximité de leur base, avec demande de cotation par e-mail ; tableau des demandes en cours |
 | Opérateurs | Annuaire des opérateurs à contacter : localisation, CTA, flotte, particularités, audits de sécurité, votre note, fourchette de prix du marché, historique de leurs cotations |
 | FBO | Terminaux et salons privés : aéroport, prestations, tarifs publiés (sinon sur devis), contacts ; choix du FBO de départ et d'arrivée dans chaque affaire |
 | Clients | Fiches clients avec leurs affaires, vols et factures |
 | Planning | Vols avec appareil et équipage, conflits signalés, disponibilité de la flotte sur 14 jours |
 | Équipages | Heures de vol sur 28 jours (limite européenne de 100 h), échéances de licence et de visite médicale |
-| Finance | Encaissements, impayés par ancienneté, factures, devis et export PDF |
+| Suivi des devis | Devis classés Devis, Envoyés, Validés, Effectués, passage d'un statut au suivant, export PDF ; encaissements, impayés et factures |
 | Croissance | Affaires conclues par activité, meilleurs clients, taux de réussite |
-| Flotte | Liste des opérateurs avec leurs modèles ; le bouton « Voir les appareils » donne pour chaque modèle le rayon d'action (km et NM), les passagers, le Wi-Fi, la cabine (hauteur, largeur, longueur) et les toilettes, avec les sources ; filtre « distance du vol » |
+| Flotte | Liste des opérateurs avec leurs modèles ; le bouton « Voir les appareils » montre chaque modèle en photo (ajoutée une fois par vous, sinon un dessin) avec le rayon d'action (km et NM), les passagers, le Wi-Fi, la cabine (hauteur, largeur, longueur) et les toilettes, avec les sources ; filtre « distance du vol » |
 | Réglages | En-tête des devis, taux du dollar, sauvegardes, données d'exemple |
 
 **Annuaires de départ :** environ 120 opérateurs réels (France, Afrique dont le Maroc, l'Égypte, le Nigeria, le Kenya et l'Afrique du Sud, Europe dont VistaJet, Amériques), leurs appareils avec le rayon d'action de chaque type, et une vingtaine de FBO, tous avec leurs sources publiques et la date de vérification. Les e-mails, téléphones et tarifs ne sont remplis que lorsqu'une source publique les donne ; sinon la fiche indique « à compléter » ou « sur devis ». Les audits de sécurité (ARGUS, Wyvern, IS-BAO) ne sont pas pré-remplis. La fourchette de prix par catégorie vient du guide public de LunaJets (novembre 2026) et ne remplace pas la cotation de l'opérateur.

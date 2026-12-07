@@ -151,7 +151,7 @@ tr.click:focus-visible{outline:none}tr.click:focus-visible td:first-child{box-sh
 .rf-btn{padding:12px 28px;font-size:15px;font-weight:600;box-shadow:0 4px 12px rgba(208,17,43,.25)}
 .rf-btn.ghost{box-shadow:none}
 .rf-ok{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:#fdecee;color:var(--s2);font-weight:500}
-.rf-leg{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.7fr) 74px;gap:12px 14px;align-items:start;padding-top:10px;border-top:1px dashed var(--line)}
+.rf-leg{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.7fr) minmax(0,.45fr) 74px;gap:12px 14px;align-items:start;padding-top:10px;border-top:1px dashed var(--line)}
 .rf-grid>.rf-leg:first-child{border-top:0;padding-top:0}
 .rf-leg-x{margin-top:27px}
 .rf-leg-add{grid-column:1/-1}

@@ -18,7 +18,10 @@ export function validateRequest(f) {
   if (f.trip === 'multi') {
     const legs = f.legs || [];
     if (!legs.length) e.legs = 'Ajoutez au moins une autre destination.';
-    legs.forEach((l, i) => { if (!String(l.to).trim()) e['leg' + i] = 'Indiquez la destination.'; });
+    legs.forEach((l, i) => {
+      if (!legFrom(f, i).trim()) e['legFrom' + i] = 'Indiquez le départ.';
+      if (!String(l.to).trim()) e['leg' + i] = 'Indiquez la destination.';
+    });
     let prev = f.date;
     legs.forEach((l, i) => { if (prev && l.date && l.date < prev) e['legDate' + i] = 'Date avant l’étape précédente.'; if (l.date) prev = l.date; });
   }
@@ -44,17 +47,37 @@ const place = (text, airport) => {
 
 const dmy = d => d ? d.split('-').reverse().join('/') : '';
 
+// Departure of extra leg i of a multi-destination trip: what the broker typed, else the
+// destination of the previous leg (prefilled, but each leg can start somewhere else).
+export function legFrom(f, i) {
+  const legs = f.legs || [];
+  const prev = i ? legs[i - 1]?.to : f.to;
+  return String(legs[i]?.from ?? '').trim() || String(prev ?? '');
+}
+
+// Every leg of the request as { from, to, date }, the first one included.
+export function allLegs(f) {
+  const first = { from: f.from, to: f.to, date: f.date || '' };
+  if (f.trip === 'return') return [first, { from: f.to, to: f.from, date: f.returnDate || '' }];
+  if (f.trip !== 'multi') return [first];
+  return [first, ...(f.legs || []).map((l, i) => ({ from: legFrom(f, i), to: l.to, date: l.date || '' }))];
+}
+
 export function routeTitle(f, dep, arr) {
   const a = place(f.from, dep), b = place(f.to, arr);
-  const more = f.trip === 'multi' ? (f.legs || []).map(l => ' – ' + place(l.to)).join('') : f.trip === 'return' ? ' – ' + a : '';
+  const more = f.trip === 'multi'
+    ? (f.legs || []).map((l, i) => {
+      const prev = i ? f.legs[i - 1].to : f.to, from = legFrom(f, i);
+      return (place(from) === place(prev) ? '' : ' / ' + place(from)) + ' – ' + place(l.to);
+    }).join('')
+    : f.trip === 'return' ? ' – ' + a : '';
   return `${a} – ${b}${more}, ${Number(f.pax) || 1} pax`;
 }
 
 // One line per leg for notes and e-mails: "Paris → Genève, le 10/01/2027".
 export function legLines(f, label = x => x) {
-  const pts = [f.from, f.to, ...(f.legs || []).map(l => l.to)].map(t => label(String(t).split(/[,(]/)[0].trim()));
-  const dates = [f.date, ...(f.legs || []).map(l => l.date)];
-  return pts.slice(1).map((b, i) => `${pts[i]} → ${b}${dates[i] ? ', le ' + dmy(dates[i]) : ''}`);
+  const short = t => label(String(t ?? '').split(/[,(]/)[0].trim());
+  return allLegs({ ...f, trip: 'multi' }).map(l => `${short(l.from)} → ${short(l.to)}${l.date ? ', le ' + dmy(l.date) : ''}`);
 }
 
 // { client, isNew, deal }: the client to save (only missing contact fields are filled on an
@@ -74,7 +97,7 @@ export function buildRequest(f, clients, { dep, arr, currency = 'EUR', id = () =
   const deal = {
     id: id(), activity: 'broker', stage: 0, lost: false, clientId: client.id, amount: 0, currency,
     title: routeTitle(f, dep, arr), closeDate: f.date || '', trip: f.trip, returnDate: f.trip === 'return' ? f.returnDate || '' : '',
-    legs: f.trip === 'multi' ? (f.legs || []).map(l => ({ to: l.to, date: l.date || '' })) : [],
+    legs: f.trip === 'multi' ? (f.legs || []).map((l, i) => ({ from: legFrom(f, i), to: l.to, date: l.date || '' })) : [],
     from: f.from, to: f.to, pax: Number(f.pax) || 1, note: lines.join('\n')
   };
   return { client, isNew: !found, deal };

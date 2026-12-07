@@ -3,7 +3,7 @@ import { useApp } from '../App.jsx';
 import { api } from '../lib/api.js';
 import { today, formatDate, DEFAULT_QUOTE_LINES } from '../lib/domain.js';
 import { matchAircraft, suggestAirports, airportLabel, RANGE_MARGIN, filterResults, filterChoices, NO_FILTERS } from '../lib/search.js';
-import { EMPTY_REQUEST, validateRequest, buildRequest, findClient, legLines } from '../lib/request.js';
+import { EMPTY_REQUEST, validateRequest, buildRequest, findClient, legLines, legFrom, allLegs } from '../lib/request.js';
 import { ModelCard } from './Fleet.jsx';
 import { QuoteEditor } from '../components/Quote.jsx';
 
@@ -36,12 +36,13 @@ export default function QuoteSearch() {
   const set = (k, v) => { setF(o => ({ ...o, [k]: v })); setShown(12); if (errors[k] || (k === 'email' || k === 'phone')) setErrors(e => ({ ...e, [k]: undefined, contact: undefined })); };
   const pax = Number(f.pax) || 0;
   const isMulti = f.trip === 'multi';
-  const stopsKey = isMulti ? f.legs.map(l => l.to).join('|') : '';
-  const res = useMemo(() => (f.from && f.to ? matchAircraft(data, { from: f.from, to: f.to, stops: stopsKey ? stopsKey.split('|').filter(t => t.trim()) : [], pax, wifi: f.wifi, lav: f.lav }) : null), [data, f.from, f.to, stopsKey, pax, f.wifi, f.lav]);
-  const setLeg = (i, k, v) => { setF(o => ({ ...o, legs: o.legs.map((l, j) => j === i ? { ...l, [k]: v } : l) })); setShown(12); setErrors(e => ({ ...e, ['leg' + i]: undefined, ['legDate' + i]: undefined, legs: undefined })); };
-  const addLeg = () => setF(o => ({ ...o, legs: [...o.legs, { to: '', date: '' }] }));
+  const stopsKey = isMulti ? JSON.stringify(f.legs.map((l, i) => ({ from: l.from == null ? '' : legFrom(f, i), to: l.to })).filter(l => l.to.trim())) : '';
+  const res = useMemo(() => (f.from && f.to ? matchAircraft(data, { from: f.from, to: f.to, stops: stopsKey ? JSON.parse(stopsKey) : [], pax, wifi: f.wifi, lav: f.lav }) : null), [data, f.from, f.to, stopsKey, pax, f.wifi, f.lav]);
+  const setLeg = (i, k, v) => { setF(o => ({ ...o, legs: o.legs.map((l, j) => j === i ? { ...l, [k]: v } : l) })); setShown(12); setErrors(e => ({ ...e, ['leg' + i]: undefined, ['legFrom' + i]: undefined, ['legDate' + i]: undefined, legs: undefined })); };
+  // A new leg starts where the previous one landed (from: null follows it until edited).
+  const addLeg = () => setF(o => ({ ...o, legs: [...o.legs, { from: null, to: '', date: '' }] }));
   const removeLeg = i => setF(o => ({ ...o, legs: o.legs.filter((_, j) => j !== i) }));
-  const setTrip = k => { setF(o => ({ ...o, trip: k, legs: k === 'multi' && !o.legs.length ? [{ to: '', date: '' }] : o.legs })); setErrors({}); };
+  const setTrip = k => { setF(o => ({ ...o, trip: k, legs: k === 'multi' && !o.legs.length ? [{ from: null, to: '', date: '' }] : o.legs })); setErrors({}); };
   const all = res?.results || [];
   const [flt, setFlt] = useState(NO_FILTERS);
   const setFilter = (k, v) => { setFlt(o => ({ ...o, [k]: v })); setShown(12); };
@@ -55,7 +56,10 @@ export default function QuoteSearch() {
   const route0 = res?.dep && res?.arr ? `${res.dep.city || res.dep.name} (${res.dep.code}) – ${res.arr.city || res.arr.name} (${res.arr.code})` : `${f.from} – ${f.to}`;
   const ap = a => `${a.city || a.name} (${a.code})`;
   const route = isReturn ? `${route0} – ${res?.dep ? ap(res.dep) : f.from}`
-    : isMulti ? `${route0}${(res?.legs || []).slice(1).map((l, i) => ' – ' + (l.to ? ap(l.to) : f.legs[i]?.to || '?')).join('')}` : route0;
+    : isMulti ? `${route0}${(res?.legs || []).slice(1).map((l, i) => {
+      const prev = res.legs[i].to, from = l.from ? ap(l.from) : legFrom(f, i);
+      return (l.from && prev && l.from.code === prev.code ? '' : ' / ' + from) + ' – ' + (l.to ? ap(l.to) : f.legs[i]?.to || '?');
+    }).join('')}` : route0;
   const when = isMulti ? 'voir les étapes' : `${f.date ? formatDate(f.date, true) : 'à préciser'}${isReturn ? `, retour le ${f.returnDate ? formatDate(f.returnDate, true) : 'à préciser'}` : ''}`;
 
   const submit = async e => {
@@ -84,9 +88,7 @@ export default function QuoteSearch() {
     // Ready for the validated quotation (FR-EN): aircraft and one line per leg.
     registration: r.aircraft.registration || '', capacity: r.seats || '',
     legs: (() => {
-      const pts = [f.from, f.to, ...(isMulti ? f.legs.map(l => l.to) : isReturn ? [f.from] : [])];
-      const dates = [f.date, ...(isMulti ? f.legs.map(l => l.date) : isReturn ? [f.returnDate] : [])];
-      return pts.slice(1).map((to, i) => ({ date: dates[i] || '', from: pts[i], to, pax: pax || '' }));
+      return allLegs(f).map(l => ({ ...l, pax: pax || '' }));
     })(),
     notes: [isMulti && `Multi-destinations : ${legLines(f).join(' ; ')}.`, isReturn && `Aller-retour${f.returnDate ? ', retour le ' + formatDate(f.returnDate, true) : ''}.`, f.catering && 'Catering à bord inclus.'].filter(Boolean).join(' '),
     lines: DEFAULT_QUOTE_LINES.map(([label]) => ({ label, amount: '' }))
@@ -103,19 +105,30 @@ export default function QuoteSearch() {
         </div>
         <h3 className="rf-sec">Le vol</h3>
         <div className="rf-grid">
-          <AirportInput id="qs-from" label="Départ" value={f.from} onChange={v => set('from', v)} error={errors.from} />
-          <AirportInput id="qs-to" label={isMulti ? 'Destination 1' : 'Destination'} value={f.to} onChange={v => set('to', v)} error={errors.to} />
-          <label className="rf-field"><span>Date de départ</span><input type="date" value={f.date} onChange={e => set('date', e.target.value)} /></label>
-          {isReturn
-            ? <label className="rf-field"><span>Date de retour</span><input type="date" min={f.date || undefined} value={f.returnDate} onChange={e => set('returnDate', e.target.value)} aria-invalid={!!errors.returnDate} />{errors.returnDate && <span className="rf-err">{errors.returnDate}</span>}</label>
-            : <PaxField f={f} set={set} errors={errors} />}
-          {isReturn && <PaxField f={f} set={set} errors={errors} />}
-          {isMulti && f.legs.map((l, i) => <div key={i} className="rf-leg">
-            <AirportInput id={'qs-leg' + i} label={`Destination ${i + 2}`} value={l.to} onChange={v => setLeg(i, 'to', v)} error={errors['leg' + i]} />
-            <label className="rf-field"><span>Date (départ de {String((i ? f.legs[i - 1].to : f.to) || 'l’étape précédente').split(/[,(]/)[0].trim()})</span><input type="date" min={(i ? f.legs[i - 1].date : f.date) || undefined} value={l.date} onChange={e => setLeg(i, 'date', e.target.value)} aria-invalid={!!errors['legDate' + i]} />{errors['legDate' + i] && <span className="rf-err">{errors['legDate' + i]}</span>}</label>
-            <button type="button" className="btn ghost small rf-leg-x" aria-label={`Retirer la destination ${i + 2}`} onClick={() => removeLeg(i)}>Retirer</button>
-          </div>)}
-          {isMulti && <div className="rf-leg-add"><button type="button" className="btn ghost small" onClick={addLeg}>+ Ajouter une destination</button>{errors.legs && <span className="rf-err" style={{ marginLeft: 10 }}>{errors.legs}</span>}</div>}
+          {isMulti ? <>
+            <div className="rf-leg">
+              <AirportInput id="qs-from" label="Départ 1" value={f.from} onChange={v => set('from', v)} error={errors.from} />
+              <AirportInput id="qs-to" label="Destination 1" value={f.to} onChange={v => set('to', v)} error={errors.to} />
+              <label className="rf-field"><span>Date 1</span><input type="date" value={f.date} onChange={e => set('date', e.target.value)} /></label>
+              <span />
+            </div>
+            {f.legs.map((l, i) => <div key={i} className="rf-leg">
+              <AirportInput id={'qs-legfrom' + i} label={`Départ ${i + 2}`} value={l.from ?? legFrom(f, i)} onChange={v => setLeg(i, 'from', v)} error={errors['legFrom' + i]} />
+              <AirportInput id={'qs-leg' + i} label={`Destination ${i + 2}`} value={l.to} onChange={v => setLeg(i, 'to', v)} error={errors['leg' + i]} />
+              <label className="rf-field"><span>Date {i + 2}</span><input type="date" min={(i ? f.legs[i - 1].date : f.date) || undefined} value={l.date} onChange={e => setLeg(i, 'date', e.target.value)} aria-invalid={!!errors['legDate' + i]} />{errors['legDate' + i] && <span className="rf-err">{errors['legDate' + i]}</span>}</label>
+              <button type="button" className="btn ghost small rf-leg-x" aria-label={`Retirer l’étape ${i + 2}`} onClick={() => removeLeg(i)}>Retirer</button>
+            </div>)}
+            <div className="rf-leg-add"><button type="button" className="btn ghost small" onClick={addLeg}>+ Ajouter une étape</button>{errors.legs && <span className="rf-err" style={{ marginLeft: 10 }}>{errors.legs}</span>}</div>
+            <PaxField f={f} set={set} errors={errors} />
+          </> : <>
+            <AirportInput id="qs-from" label="Départ" value={f.from} onChange={v => set('from', v)} error={errors.from} />
+            <AirportInput id="qs-to" label="Destination" value={f.to} onChange={v => set('to', v)} error={errors.to} />
+            <label className="rf-field"><span>Date de départ</span><input type="date" value={f.date} onChange={e => set('date', e.target.value)} /></label>
+            {isReturn
+              ? <label className="rf-field"><span>Date de retour</span><input type="date" min={f.date || undefined} value={f.returnDate} onChange={e => set('returnDate', e.target.value)} aria-invalid={!!errors.returnDate} />{errors.returnDate && <span className="rf-err">{errors.returnDate}</span>}</label>
+              : <PaxField f={f} set={set} errors={errors} />}
+            {isReturn && <PaxField f={f} set={set} errors={errors} />}
+          </>}
           <div className="rf-field"><span>Options à bord</span>
             <div className="qs-checks">
               <label><input type="checkbox" checked={f.wifi} onChange={e => set('wifi', e.target.checked)} /> Wi-Fi</label>

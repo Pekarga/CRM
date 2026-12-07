@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EMPTY_REQUEST, validateRequest, findClient, buildRequest } from '../src/lib/request.js';
+
+const f = o => ({ ...EMPTY_REQUEST, from: 'LFPB', to: 'Genève', name: 'Jean Kouassi', phone: '+225 07 00 00 00 01', ...o });
+
+test('validation : départ, destination, nom et un contact obligatoires', () => {
+  assert.deepEqual(validateRequest(f()), {});
+  const e = validateRequest({ ...EMPTY_REQUEST });
+  assert.ok(e.from && e.to && e.name && e.contact);
+  assert.ok(validateRequest(f({ phone: '', email: 'x@' })).email);
+  assert.ok(validateRequest(f({ trip: 'return', date: '2027-01-10', returnDate: '2027-01-05' })).returnDate);
+});
+
+test('client existant retrouvé par e-mail, téléphone ou nom', () => {
+  const clients = [{ id: 'c1', name: 'Société X', email: 'a@b.com' }, { id: 'c2', name: 'Autre', phone: '07 00 00 00 01' }, { id: 'c3', name: 'Jean Kouassi' }];
+  assert.equal(findClient(clients, f({ email: 'A@B.com', phone: '' })).id, 'c1');
+  assert.equal(findClient(clients, f()).id, 'c2');
+  assert.equal(findClient(clients, f({ phone: '', email: 'z@z.com' })).id, 'c3');
+  assert.equal(findClient(clients, f({ name: 'Inconnu', phone: '', email: 'z@z.com' })), null);
+});
+
+test('demande : nouveau client, aller-retour et précisions dans la note', () => {
+  let n = 0;
+  const r = buildRequest(f({ trip: 'return', returnDate: '2027-01-12', pax: '4', wifi: true, details: 'Chien à bord' }), [], { dep: { city: 'Paris' }, arr: { city: 'Geneva' }, id: () => 'id' + ++n });
+  assert.equal(r.isNew, true);
+  assert.equal(r.client.name, 'Jean Kouassi');
+  assert.equal(r.deal.clientId, r.client.id);
+  assert.equal(r.deal.title, 'Paris – Genève – Paris, 4 pax');
+  assert.match(r.deal.note, /retour le 12\/01\/2027/);
+  assert.match(r.deal.note, /Wi-Fi/);
+  assert.match(r.deal.note, /Chien à bord/);
+});
+
+test('demande : un client existant ne perd pas ses coordonnées', () => {
+  const r = buildRequest(f({ email: 'new@x.com' }), [{ id: 'c3', name: 'Jean Kouassi', phone: '01 02' }]);
+  assert.deepEqual(r.client, { id: 'c3', email: 'new@x.com' });
+  assert.equal(r.isNew, false);
+});

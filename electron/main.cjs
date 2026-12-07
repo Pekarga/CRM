@@ -70,7 +70,8 @@ app.whenReady().then(() => {
   });
 
   // Renders the quote HTML in a hidden window and saves it as a PDF.
-  ipcMain.handle('pdf:save', async (_e, html, fileName) => {
+  // opts (validated quotation): repeated header and footer with page numbers, custom margins in inches.
+  ipcMain.handle('pdf:save', async (_e, html, fileName, opts = {}) => {
     const { canceled, filePath } = await dialog.showSaveDialog(win, {
       title: 'Enregistrer le devis en PDF',
       defaultPath: fileName,
@@ -80,7 +81,14 @@ app.whenReady().then(() => {
     const pdfWin = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false } });
     try {
       await pdfWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-      const pdf = await pdfWin.webContents.printToPDF({ pageSize: 'A4', printBackground: true, margins: { marginType: 'default' } });
+      const o = opts && typeof opts === 'object' ? opts : {};
+      const m = o.margins || {};
+      const num = v => Math.min(3, Math.max(0, Number(v) || 0));
+      const pdf = await pdfWin.webContents.printToPDF({
+        pageSize: 'A4', printBackground: true,
+        margins: o.margins ? { top: num(m.top), bottom: num(m.bottom), left: num(m.left), right: num(m.right) } : { marginType: 'default' },
+        ...(o.displayHeaderFooter ? { displayHeaderFooter: true, headerTemplate: String(o.headerTemplate || ''), footerTemplate: String(o.footerTemplate || '') } : {})
+      });
       fs.writeFileSync(filePath, pdf);
     } finally {
       pdfWin.destroy();

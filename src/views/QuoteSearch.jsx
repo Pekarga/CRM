@@ -81,6 +81,13 @@ export default function QuoteSearch() {
     route, flightDate: f.date, passengers: pax || '', aircraftLabel: `${r.type.label} ou équivalent`,
     // The operator stays out of the printed remarks: the client should not see who flies.
     operatorId: r.op.id, opAircraftId: r.aircraft.id,
+    // Ready for the validated quotation (FR-EN): aircraft and one line per leg.
+    registration: r.aircraft.registration || '', capacity: r.seats || '',
+    legs: (() => {
+      const pts = [f.from, f.to, ...(isMulti ? f.legs.map(l => l.to) : isReturn ? [f.from] : [])];
+      const dates = [f.date, ...(isMulti ? f.legs.map(l => l.date) : isReturn ? [f.returnDate] : [])];
+      return pts.slice(1).map((to, i) => ({ date: dates[i] || '', from: pts[i], to, pax: pax || '' }));
+    })(),
     notes: [isMulti && `Multi-destinations : ${legLines(f).join(' ; ')}.`, isReturn && `Aller-retour${f.returnDate ? ', retour le ' + formatDate(f.returnDate, true) : ''}.`, f.catering && 'Catering à bord inclus.'].filter(Boolean).join(' '),
     lines: DEFAULT_QUOTE_LINES.map(([label]) => ({ label, amount: '' }))
   });

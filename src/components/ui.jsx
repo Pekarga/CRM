@@ -1,6 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export function Modal({ title, onClose, children, className = '', kicker }) {
+  const box = useRef(null);
+  // Move focus into the window when it opens (first field, else the window) and give it back on close.
+  useEffect(() => {
+    const before = document.activeElement;
+    const first = box.current?.querySelector('input:not([disabled]), select, textarea');
+    (first || box.current)?.focus();
+    return () => { if (before instanceof HTMLElement && document.contains(before)) before.focus(); };
+  }, []);
   useEffect(() => {
     const k = e => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', k);
@@ -8,7 +16,14 @@ export function Modal({ title, onClose, children, className = '', kicker }) {
   }, [onClose]);
   return (
     <div className="modal-bg" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={'modal ' + className} role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={box} tabIndex={-1} className={'modal ' + className} role="dialog" aria-modal="true" aria-label={title} onKeyDown={e => {
+        // Keep Tab inside the open window.
+        if (e.key !== 'Tab') return;
+        const f = [...box.current.querySelectorAll('button:not([disabled]), input:not([disabled]), select, textarea, a[href], [tabindex="0"]')];
+        if (!f.length) return;
+        if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+      }}>
         <header>
           <div>{kicker && <div className="sub" style={{ color: 'inherit', opacity: .75 }}>{kicker}</div>}<h2>{title}</h2></div>
           <button className="x" onClick={onClose} aria-label="Fermer">✕</button>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { convert, formatMoney, invoiceStatus, crewHours28, crewAlerts, flightConflicts, quoteTotal, monthKeys, dealProbability } from '../src/lib/domain.js';
+import { convert, formatMoney, invoiceStatus, crewHours28, crewAlerts, flightConflicts, quoteTotal, monthKeys, dealProbability, niceStep } from '../src/lib/domain.js';
 
 const rates = { EUR: 1, USD: 1.16, XOF: 655.957 };
 
@@ -47,4 +47,11 @@ test('total devis, mois, probabilité', () => {
   assert.deepEqual(monthKeys(3, '2026-01-15'), ['2025-11', '2025-12', '2026-01']);
   assert.equal(dealProbability({ stage: 2 }), 55);
   assert.equal(dealProbability({ stage: 2, lost: true }), 0);
+});
+
+test('pas d\'axe arrondi pour les graphiques', () => {
+  assert.equal(niceStep(21_265), 25_000);
+  assert.equal(niceStep(18_000), 20_000);
+  assert.equal(niceStep(3), 5);
+  assert.equal(niceStep(1), 1);
 });

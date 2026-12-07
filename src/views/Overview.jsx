@@ -4,7 +4,7 @@ import { ACTIVITIES, isOpen, dealProbability, invoiceStatus, crewAlerts, formatD
 import { Head, HBar, Empty } from '../components/ui.jsx';
 import { buildSample } from '../lib/sample.js';
 
-const ACT_COLOR = { broker: 'var(--s0)', operator: 'var(--s1)', sale: 'var(--s2)' };
+const ACT_COLOR = { broker: 'var(--s1)', operator: 'var(--s1)', sale: 'var(--s2)' };
 
 export default function Overview() {
   const { data, money, inCur, cur, byId, setTab, replaceAll, notify } = useApp();
@@ -40,14 +40,14 @@ export default function Overview() {
         </section>
         <section className="panel"><h2>Prochains vols</h2>
           {upcoming.length === 0 ? <p className="sub">Aucun vol planifié.</p> : <ul className="list">{upcoming.slice(0, 5).map(f => (
-            <li key={f.id} className="click" onClick={() => setTab('planning')}><span className="when">{formatDate(f.date)}</span><div>{f.from} → {f.to}<div className="sub">{byId('clients', f.clientId)?.name} · {aircraftLabel(data, f.aircraftId) || '—'}</div></div><span className="sub">{f.time}</span></li>
+            <li key={f.id} className="click" tabIndex={0} onClick={() => setTab('planning')}><span className="when">{formatDate(f.date)}</span><div>{f.from} → {f.to}<div className="sub">{byId('clients', f.clientId)?.name} · {aircraftLabel(data, f.aircraftId) || '—'}</div></div><span className="sub">{f.time}</span></li>
           ))}</ul>}
         </section>
         <section className="panel"><h2>À traiter</h2>
           <ul className="list">
-            {late.map(i => <li key={i.id} className="click" onClick={() => setTab('finance')}><span className="when crit">{i.number.slice(-4)}</span><div>{byId('clients', i.clientId)?.name}<div className="sub">facture échue le {formatDate(i.dueDate)}</div></div><b>{money(i.amount, i.currency)}</b></li>)}
-            {toChase.map(q => <li key={q.id} className="click" onClick={() => setTab('finance')}><span className="when">Devis</span><div>{q.route}<div className="sub">{byId('clients', q.clientId)?.name} · à relancer</div></div><span className="sub">{q.number}</span></li>)}
-            {alerts.map((a, i) => <li key={'a' + i} className="click" onClick={() => setTab('crew')}><span className={'when ' + (a.level === 'critical' ? 'crit' : 'warn')}>{a.date ? formatDate(a.date) : 'Heures'}</span><div>{a.name}<div className="sub">{a.label}</div></div><span /></li>)}
+            {late.map(i => <li key={i.id} className="click" tabIndex={0} onClick={() => setTab('finance')}><span className="when crit">{i.number.slice(-4)}</span><div>{byId('clients', i.clientId)?.name}<div className="sub">facture échue le {formatDate(i.dueDate)}</div></div><b>{money(i.amount, i.currency)}</b></li>)}
+            {toChase.map(q => <li key={q.id} className="click" tabIndex={0} onClick={() => setTab('finance')}><span className="when">Devis</span><div>{q.route}<div className="sub">{byId('clients', q.clientId)?.name} · à relancer</div></div><span className="sub">{q.number}</span></li>)}
+            {alerts.map((a, i) => <li key={'a' + i} className="click" tabIndex={0} onClick={() => setTab('crew')}><span className={'when ' + (a.level === 'critical' ? 'crit' : 'warn')}>{a.date ? formatDate(a.date) : 'Heures'}</span><div>{a.name}<div className="sub">{a.label}</div></div><span /></li>)}
           </ul>
           {late.length + toChase.length + alerts.length === 0 && <p className="sub">Rien en attente.</p>}
         </section>

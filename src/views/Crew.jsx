@@ -35,7 +35,7 @@ export default function Crew() {
       ]} />
       <div className="bar"><span className="spacer" /><button className="btn" onClick={() => setForm({ role: 'Commandant de bord' })}>+ Nouveau membre</button></div>
       {alerts.length > 0 && <div className="panel"><h2>À surveiller</h2><ul className="list">{alerts.map((a, i) => (
-        <li key={i} className="click" onClick={() => setForm(data.crew.find(c => c.id === a.crewId))}>
+        <li key={i} className="click" tabIndex={0} onClick={() => setForm(data.crew.find(c => c.id === a.crewId))}>
           <span className={'when ' + (a.level === 'critical' ? 'crit' : 'warn')}>{a.date ? formatDate(a.date) : `${a.hours.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} h`}</span>
           <div>{a.name}<div className="sub">{a.label}</div></div>
           <span className="sub">{a.left != null ? `dans ${a.left} j` : ''}</span>
@@ -46,7 +46,7 @@ export default function Crew() {
           <tbody>{data.crew.map(c => {
             const h = crewHours28(c.id, data.flights);
             return (
-              <tr key={c.id} className="click" onClick={() => setForm(c)}>
+              <tr key={c.id} className="click" tabIndex={0} onClick={() => setForm(c)}>
                 <td><b>{c.name}</b></td><td>{c.role}</td><td>{c.qualifications}</td>
                 <td><div className="hb" style={{ gridTemplateColumns: 'minmax(0,1fr) auto', margin: 0, '--c': h >= FTL_LIMIT_28D * .85 ? 'var(--s2)' : 'var(--s1)' }}><div className="track"><div style={{ width: `${Math.min(100, h / FTL_LIMIT_28D * 100)}%` }} /></div><b>{h.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} h</b></div></td>
                 <td className="n">{c.totalHours !== '' && c.totalHours != null ? (Number(c.totalHours) + logged(c.id)).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' h' : '—'}</td>

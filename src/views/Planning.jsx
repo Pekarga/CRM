@@ -59,7 +59,7 @@ export default function Planning() {
             <ul className="list">{list.map(f => {
               const conf = flightConflicts(f, data.flights);
               return (
-                <li key={f.id} className="click" onClick={() => setForm(f)}>
+                <li key={f.id} className="click" tabIndex={0} onClick={() => setForm(f)}>
                   <span className="when">{formatDate(f.date)}</span>
                   <div>{f.from} → {f.to} {f.status !== 'Planifié' && <span className="sub">· {f.status}</span>}
                     <div className="sub">{byId('clients', f.clientId)?.name || 'Sans client'} · {aircraftLabel(data, f.aircraftId) || 'appareil à définir'}{f.blockHours ? ` · ${f.blockHours} h` : ''}</div>

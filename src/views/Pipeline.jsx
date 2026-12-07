@@ -95,7 +95,7 @@ export function DealSheet({ deal, onClose }) {
             const o = byId('operators', x.operatorId);
             const margin = x.price ? convert(d.amount, d.currency, x.currency || d.currency, data.settings.rates) - Number(x.price) : null;
             return (
-              <tr key={x.id} style={{ cursor: 'pointer', fontWeight: x.status === 'Retenue' ? 700 : 400 }} onClick={() => setOq(x)}>
+              <tr key={x.id} className="click" tabIndex={0} style={{ fontWeight: x.status === 'Retenue' ? 700 : 400 }} onClick={() => setOq(x)}>
                 <td style={{ borderColor: 'rgba(255,255,255,.15)' }}>{o?.name || 'Opérateur supprimé'} {o?.myRating ? <Stars value={o.myRating} /> : null}<div style={{ opacity: .7 }}>{x.aircraft || 'appareil ?'} · {x.status}</div></td>
                 <td className="n" style={{ borderColor: 'rgba(255,255,255,.15)' }}>{x.price ? formatMoney(x.price, x.currency, { compact: false }) : '—'}{margin != null && <div style={{ opacity: .8, color: margin < 0 ? '#fff' : 'inherit' }}>marge {formatMoney(margin, x.currency, { compact: false })}</div>}</td>
                 <td style={{ borderColor: 'rgba(255,255,255,.15)', textAlign: 'right' }}>
@@ -158,7 +158,7 @@ export default function Pipeline() {
               onDrop={e => { e.preventDefault(); setOver(null); const id = e.dataTransfer.getData('text/plain'); if (id) save('deals', { id, stage: i }); }}>
               <div className="colh"><b>{s}</b><span>{list.length} · {money(total(list), data.settings.displayCurrency)}</span></div>
               {list.map(d => (
-                <div key={d.id} className="card" draggable onDragStart={e => e.dataTransfer.setData('text/plain', d.id)} onClick={() => setOpen(d)}
+                <div key={d.id} className="card" tabIndex={0} draggable onDragStart={e => e.dataTransfer.setData('text/plain', d.id)} onClick={() => setOpen(d)}
                   style={{ '--c': STAGE_COLORS[i][0], '--t': STAGE_COLORS[i][1], opacity: d.lost ? .45 : 1 }}>
                   <small>{i === WON_STAGE ? 'Conclue le' : 'Échéance'} {formatDate(d.closeDate)}</small>
                   <h3>{d.title}</h3>

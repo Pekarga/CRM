@@ -126,3 +126,9 @@ export function monthKeys(n, on = today()) {
   return out;
 }
 export const monthLabel = key => new Date(key + '-15T00:00:00Z').toLocaleDateString('fr-FR', { month: 'short' });
+
+// Smallest "round" chart step (1, 2, 2.5 or 5 × 10^n) that is at least x.
+export function niceStep(x) {
+  const p = 10 ** Math.floor(Math.log10(x));
+  return [1, 2, 2.5, 5, 10].map(m => m * p).find(v => v >= x);
+}

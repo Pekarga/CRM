@@ -40,7 +40,7 @@ export default function Clients() {
         <div className="panel"><div className="scroll"><table>
           <thead><tr><th>Client</th><th>Type</th><th>Ville</th><th>Contact</th><th className="n">Affaires</th><th className="n">En cours</th></tr></thead>
           <tbody>{rows.map(({ c, ds, open }) => (
-            <tr key={c.id} className="click" onClick={() => setView(c.id)}><td><b>{c.name}</b></td><td>{c.type}</td><td>{c.city}</td><td>{c.contactName}{c.phone ? <div className="sub">{c.phone}</div> : null}</td><td className="n">{ds.length}</td><td className="n">{open ? money(open, cur) : '—'}</td></tr>
+            <tr key={c.id} className="click" tabIndex={0} onClick={() => setView(c.id)}><td><b>{c.name}</b></td><td>{c.type}</td><td>{c.city}</td><td>{c.contactName}{c.phone ? <div className="sub">{c.phone}</div> : null}</td><td className="n">{ds.length}</td><td className="n">{open ? money(open, cur) : '—'}</td></tr>
           ))}</tbody></table></div></div>
       )}
       {sel && !form && !deal && (
@@ -48,7 +48,7 @@ export default function Clients() {
           <p>{[sel.contactName, sel.contactRole].filter(Boolean).join(', ')}{sel.phone && <> · {sel.phone}</>}{sel.email && <> · {sel.email}</>}</p>
           {sel.notes && <p className="sub">{sel.notes}</p>}
           <h3 style={{ fontSize: 15, margin: '16px 0 6px' }}>Affaires</h3>
-          <ul className="list">{data.deals.filter(d => d.clientId === sel.id).map(d => <li key={d.id} className="click" onClick={() => setDeal(d)}><span className="when">{formatDate(d.closeDate)}</span><div>{d.title}<div className="sub">{ACTIVITIES[d.activity].label} · {d.lost ? 'Perdue' : ACTIVITIES[d.activity].stages[d.stage]}</div></div><b>{money(d.amount, d.currency)}</b></li>)}</ul>
+          <ul className="list">{data.deals.filter(d => d.clientId === sel.id).map(d => <li key={d.id} className="click" tabIndex={0} onClick={() => setDeal(d)}><span className="when">{formatDate(d.closeDate)}</span><div>{d.title}<div className="sub">{ACTIVITIES[d.activity].label} · {d.lost ? 'Perdue' : ACTIVITIES[d.activity].stages[d.stage]}</div></div><b>{money(d.amount, d.currency)}</b></li>)}</ul>
           <h3 style={{ fontSize: 15, margin: '16px 0 6px' }}>Vols</h3>
           <ul className="list">{data.flights.filter(f => f.clientId === sel.id).map(f => <li key={f.id}><span className="when">{formatDate(f.date)}</span><div>{f.from} → {f.to}<div className="sub">{f.status}</div></div><span /></li>)}</ul>
           <h3 style={{ fontSize: 15, margin: '16px 0 6px' }}>Factures</h3>

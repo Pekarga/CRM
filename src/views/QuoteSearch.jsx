@@ -3,18 +3,22 @@ import { useApp } from '../App.jsx';
 import { api } from '../lib/api.js';
 import { today, formatDate, DEFAULT_QUOTE_LINES } from '../lib/domain.js';
 import { matchAircraft, suggestAirports, airportLabel, RANGE_MARGIN } from '../lib/search.js';
+import { EMPTY_REQUEST, validateRequest, buildRequest, findClient } from '../lib/request.js';
 import { ModelCard } from './Fleet.jsx';
 import { QuoteEditor } from '../components/Quote.jsx';
 
 const km = n => n.toLocaleString('fr-FR');
 const NM = 1.852;
 
-function AirportInput({ label, value, onChange, id }) {
+const Req = () => <span className="req" aria-hidden="true">*</span>;
+
+function AirportInput({ label, value, onChange, id, error }) {
   const list = useMemo(() => suggestAirports(value), [value]);
   return (
-    <label className="qs-field">{label}
-      <input list={id} value={value} onChange={e => onChange(e.target.value)} placeholder="Ville, code OACI ou IATA" />
+    <label className="rf-field"><span>{label} <Req /></span>
+      <input list={id} value={value} onChange={e => onChange(e.target.value)} placeholder="Ville, aéroport ou code" aria-invalid={!!error} required />
       <datalist id={id}>{list.map(a => <option key={a.code} value={`${a.city || a.name} (${a.code})`}>{a.name} · {a.country}</option>)}</datalist>
+      {error && <span className="rf-err">{error}</span>}
     </label>
   );
 }
@@ -23,46 +27,100 @@ const Tag = ({ v }) => <span className={v === 'oui' ? 'pill-ok' : v === 'non' ? 
 
 // Step 1 of a quote: trip and passengers, then the operators whose aircraft fit, best first.
 export default function QuoteSearch() {
-  const { data } = useApp();
-  const [f, setF] = useState({ from: '', to: '', date: '', pax: '', wifi: false, lav: false, catering: false });
+  const { data, save, notify } = useApp();
+  const [f, setF] = useState(EMPTY_REQUEST);
+  const [errors, setErrors] = useState({});
+  const [saved, setSaved] = useState(null);
   const [shown, setShown] = useState(12);
   const [quote, setQuote] = useState(null);
-  const set = (k, v) => { setF(o => ({ ...o, [k]: v })); setShown(12); };
+  const set = (k, v) => { setF(o => ({ ...o, [k]: v })); setShown(12); if (errors[k] || (k === 'email' || k === 'phone')) setErrors(e => ({ ...e, [k]: undefined, contact: undefined })); };
   const pax = Number(f.pax) || 0;
-  const res = useMemo(() => (f.from && f.to ? matchAircraft(data, { ...f, pax }) : null), [data, f, pax]);
+  const res = useMemo(() => (f.from && f.to ? matchAircraft(data, { from: f.from, to: f.to, pax, wifi: f.wifi, lav: f.lav }) : null), [data, f.from, f.to, pax, f.wifi, f.lav]);
   const results = res?.results || [];
   const nonStop = results.filter(r => r.nonStop === true).length;
+  const isReturn = f.trip === 'return';
+  const known = f.name || f.email || f.phone ? findClient(data.clients, f) : null;
 
-  const route = res?.dep && res?.arr ? `${res.dep.city || res.dep.name} (${res.dep.code}) – ${res.arr.city || res.arr.name} (${res.arr.code})` : `${f.from} – ${f.to}`;
+  const route0 = res?.dep && res?.arr ? `${res.dep.city || res.dep.name} (${res.dep.code}) – ${res.arr.city || res.arr.name} (${res.arr.code})` : `${f.from} – ${f.to}`;
+  const route = isReturn ? `${route0} – ${res?.dep ? `${res.dep.city || res.dep.name} (${res.dep.code})` : f.from}` : route0;
+  const when = `${f.date ? formatDate(f.date, true) : 'à préciser'}${isReturn ? `, retour le ${f.returnDate ? formatDate(f.returnDate, true) : 'à préciser'}` : ''}`;
+
+  const submit = async e => {
+    e.preventDefault();
+    const errs = validateRequest(f);
+    setErrors(errs);
+    if (Object.keys(errs).length) return notify(Object.values(errs)[0]);
+    const r = buildRequest(f, data.clients, { dep: res?.dep, arr: res?.arr, currency: data.settings.displayCurrency });
+    await save('clients', r.client);
+    await save('deals', r.deal);
+    setSaved({ dealId: r.deal.id, clientId: r.client.id, title: r.deal.title, isNew: r.isNew, name: r.isNew ? r.client.name : data.clients.find(c => c.id === r.client.id)?.name });
+  };
+  const reset = () => { setF(EMPTY_REQUEST); setErrors({}); setSaved(null); setShown(12); };
+
   const askMail = r => {
     const subject = `Demande de cotation : ${route}${f.date ? ' le ' + formatDate(f.date, true) : ''}`;
-    const body = `Bonjour,\n\nPourriez-vous nous adresser votre meilleure cotation pour le vol suivant :\n- Trajet : ${route}\n- Date : ${f.date ? formatDate(f.date, true) : 'à préciser'}\n- Passagers : ${pax || 'à préciser'}\n- Appareil souhaité : ${r.type.label}${r.aircraft.registration ? ' (' + r.aircraft.registration + ')' : ''}\n${f.wifi ? '- Wi-Fi à bord souhaité\n' : ''}${f.lav ? '- Toilettes fermées souhaitées\n' : ''}${f.catering ? '- Catering à bord souhaité\n' : ''}\nMerci de préciser le prix total, sa validité et la disponibilité.\n\nCordialement,\n${data.settings.company.name}`;
+    const body = `Bonjour,\n\nPourriez-vous nous adresser votre meilleure cotation pour le vol suivant :\n- Trajet : ${route}${isReturn ? ' (aller-retour)' : ''}\n- Date : ${when}\n- Passagers : ${pax || 'à préciser'}\n- Appareil souhaité : ${r.type.label}${r.aircraft.registration ? ' (' + r.aircraft.registration + ')' : ''}\n${f.wifi ? '- Wi-Fi à bord souhaité\n' : ''}${f.lav ? '- Toilettes fermées souhaitées\n' : ''}${f.catering ? '- Catering à bord souhaité\n' : ''}${f.details.trim() ? '- Précisions : ' + f.details.trim() + '\n' : ''}\nMerci de préciser le prix total, sa validité et la disponibilité.\n\nCordialement,\n${data.settings.company.name}`;
     api.openExternal(`mailto:${r.op.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
   };
   const makeQuote = r => setQuote({
     date: today(), validityDays: 7, currency: data.settings.displayCurrency, status: 'Devis',
+    dealId: saved?.dealId, clientId: saved?.clientId || known?.id || '',
     route, flightDate: f.date, passengers: pax || '', aircraftLabel: `${r.type.label} ou équivalent`,
     // The operator stays out of the printed remarks: the client should not see who flies.
-    operatorId: r.op.id, opAircraftId: r.aircraft.id, notes: f.catering ? 'Catering à bord inclus.' : '',
+    operatorId: r.op.id, opAircraftId: r.aircraft.id,
+    notes: [isReturn && `Aller-retour${f.returnDate ? ', retour le ' + formatDate(f.returnDate, true) : ''}.`, f.catering && 'Catering à bord inclus.'].filter(Boolean).join(' '),
     lines: DEFAULT_QUOTE_LINES.map(([label]) => ({ label, amount: '' }))
   });
 
   return (
-    <section className="panel">
-      <h2 style={{ marginTop: 0 }}>Nouveau devis</h2>
-      <div className="qs-form">
-        <AirportInput id="qs-from" label="Départ" value={f.from} onChange={v => set('from', v)} />
-        <AirportInput id="qs-to" label="Arrivée" value={f.to} onChange={v => set('to', v)} />
-        <label className="qs-field" style={{ maxWidth: 170 }}>Date<input type="date" value={f.date} onChange={e => set('date', e.target.value)} /></label>
-        <label className="qs-field" style={{ maxWidth: 120 }}>Passagers<input type="number" min="1" value={f.pax} onChange={e => set('pax', e.target.value)} /></label>
-        <div className="qs-checks">
-          <label><input type="checkbox" checked={f.wifi} onChange={e => set('wifi', e.target.checked)} /> Wi-Fi</label>
-          <label><input type="checkbox" checked={f.lav} onChange={e => set('lav', e.target.checked)} /> Toilettes fermées</label>
-          <label><input type="checkbox" checked={f.catering} onChange={e => set('catering', e.target.checked)} /> Catering</label>
+    <section className="panel rf">
+      <form onSubmit={submit} noValidate>
+        <div className="rf-head">
+          <h2>Planifier un vol</h2>
+          <div className="rf-trip" role="group" aria-label="Type de trajet">
+            {[['oneway', 'Aller simple'], ['return', 'Aller-retour']].map(([k, l]) => <button type="button" key={k} aria-pressed={f.trip === k} onClick={() => set('trip', k)}>{l}</button>)}
+          </div>
         </div>
-      </div>
+        <h3 className="rf-sec">Le vol</h3>
+        <div className="rf-grid">
+          <AirportInput id="qs-from" label="Départ" value={f.from} onChange={v => set('from', v)} error={errors.from} />
+          <AirportInput id="qs-to" label="Destination" value={f.to} onChange={v => set('to', v)} error={errors.to} />
+          <label className="rf-field"><span>Date de départ</span><input type="date" value={f.date} onChange={e => set('date', e.target.value)} /></label>
+          {isReturn
+            ? <label className="rf-field"><span>Date de retour</span><input type="date" min={f.date || undefined} value={f.returnDate} onChange={e => set('returnDate', e.target.value)} aria-invalid={!!errors.returnDate} />{errors.returnDate && <span className="rf-err">{errors.returnDate}</span>}</label>
+            : <PaxField f={f} set={set} errors={errors} />}
+          {isReturn && <PaxField f={f} set={set} errors={errors} />}
+          <div className="rf-field"><span>Options à bord</span>
+            <div className="qs-checks">
+              <label><input type="checkbox" checked={f.wifi} onChange={e => set('wifi', e.target.checked)} /> Wi-Fi</label>
+              <label><input type="checkbox" checked={f.lav} onChange={e => set('lav', e.target.checked)} /> Toilettes fermées</label>
+              <label><input type="checkbox" checked={f.catering} onChange={e => set('catering', e.target.checked)} /> Catering</label>
+            </div>
+          </div>
+        </div>
+        <h3 className="rf-sec">Client</h3>
+        <div className="rf-grid rf-3">
+          <label className="rf-field"><span>Nom complet <Req /></span><input list="qs-clients" value={f.name} onChange={e => set('name', e.target.value)} placeholder="Nom du client" aria-invalid={!!errors.name} />
+            <datalist id="qs-clients">{data.clients.map(c => <option key={c.id} value={c.name} />)}</datalist>
+            {errors.name && <span className="rf-err">{errors.name}</span>}</label>
+          <label className="rf-field"><span>E-mail</span><input type="email" value={f.email} onChange={e => set('email', e.target.value)} placeholder="client@exemple.com" aria-invalid={!!(errors.email || errors.contact)} />{errors.email && <span className="rf-err">{errors.email}</span>}</label>
+          <label className="rf-field"><span>Téléphone</span><input type="tel" value={f.phone} onChange={e => set('phone', e.target.value)} placeholder="+225 …" aria-invalid={!!errors.contact} /></label>
+        </div>
+        {errors.contact && <p className="rf-err" style={{ margin: '6px 0 0' }}>{errors.contact}</p>}
+        {known && !saved && <p className="sub" style={{ margin: '6px 0 0' }}>Client déjà dans l'annuaire : <b>{known.name}</b>{[known.email, known.phone].filter(Boolean).length ? ` (${[known.email, known.phone].filter(Boolean).join(' · ')})` : ''}. La demande lui sera rattachée.</p>}
+        <label className="rf-field" style={{ marginTop: 14 }}><span>Précisions (facultatif)</span>
+          <textarea rows={3} value={f.details} onChange={e => set('details', e.target.value)} placeholder="Besoins spécifiques, bagages, animaux, horaires…" />
+        </label>
+        <div className="rf-foot">
+          <p className="sub"><Req /> Champ obligatoire. Indiquez au moins un e-mail ou un téléphone.<br />La demande est ajoutée aux demandes en cours (étape 1) et le client à l'annuaire s'il est nouveau.</p>
+          {saved ? <button type="button" className="btn rf-btn ghost" onClick={reset}>Nouvelle demande</button>
+            : <button type="submit" className="btn rf-btn">Enregistrer la demande</button>}
+        </div>
+        {saved && <p className="rf-ok">Demande « {saved.title} » enregistrée pour {saved.name}{saved.isNew ? ' (nouveau client)' : ''}. Choisissez un appareil ci-dessous pour créer le devis.</p>}
+      </form>
       {res && (!res.dep || !res.arr) && <p className="warn">{!res.dep ? `Aéroport de départ introuvable : « ${f.from} ».` : `Aéroport d'arrivée introuvable : « ${f.to} ».`} Essayez le code OACI (ex. LFPB) ou le nom de la ville.</p>}
       {res?.dist != null && <>
+        <h3 className="rf-sec" style={{ marginTop: 22 }}>Appareils disponibles</h3>
         <p style={{ margin: '10px 0' }}><b>{airportLabel(res.dep)}</b> → <b>{airportLabel(res.arr)}</b> : <b>{km(res.dist)} km</b> <span className="sub">({km(Math.round(res.dist / NM))} NM, à vol d'oiseau)</span></p>
         <p className="sub" style={{ margin: '0 0 12px' }}>{results.length} appareil(s) pour {pax || '?'} passager(s){f.wifi || f.lav ? ', selon vos critères' : ''}, dont {nonStop} sans escale (rayon d'action supérieur à la distance + {Math.round((RANGE_MARGIN - 1) * 100)} % de marge). Classés par vol sans escale, puis par distance entre la base de l'opérateur et le départ.
           {f.catering ? ' Le catering se commande auprès de l’opérateur : à confirmer dans la demande de cotation.' : ''}</p>
@@ -84,8 +142,17 @@ export default function QuoteSearch() {
         {results.length > shown && <button className="btn ghost" onClick={() => setShown(n => n + 12)}>Afficher plus ({results.length - shown} restants)</button>}
         {results.length === 0 && <p className="sub">Aucun appareil de l'annuaire ne correspond. Réduisez les critères ou ajoutez des appareils dans Flotte.</p>}
       </>}
-      {!res && <p className="sub">Indiquez le départ, l'arrivée et le nombre de passagers : les opérateurs dont un appareil convient s'affichent ici, avec photo, rayon d'action, Wi-Fi, toilettes et contact.</p>}
+      {!res && <p className="sub" style={{ marginTop: 14 }}>Dès que le départ et la destination sont saisis, les appareils d'opérateurs qui conviennent s'affichent ici, avec photo, rayon d'action, Wi-Fi, toilettes et contact.</p>}
       {quote && <QuoteEditor initial={quote} onClose={() => setQuote(null)} />}
     </section>
+  );
+}
+
+function PaxField({ f, set, errors }) {
+  return (
+    <label className="rf-field"><span>Passagers <Req /></span>
+      <input type="number" min="1" max="400" value={f.pax} onChange={e => set('pax', e.target.value)} aria-invalid={!!errors.pax} />
+      {errors.pax && <span className="rf-err">{errors.pax}</span>}
+    </label>
   );
 }

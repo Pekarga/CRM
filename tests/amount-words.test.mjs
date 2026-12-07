@@ -40,7 +40,7 @@ test('cotation validée : référence, date, aéroports, services et chiffre d�
   assert.equal(v.airportCell('Dakar (GOBD)').main, 'DAKAR (GOBD)');
   const q = { lines: [{ amount: 100000 }], commission: 4000, visas: [{ country: 'Bénin', cost: 1000 }], options: [{ label: 'Catering', cost: 0 }], services: [{ fr: 'Handling', en: 'Handling' }] };
   assert.equal(quoteTotal(q), 105000);
-  assert.equal(quoteRevenue(q), 5000);
+  assert.equal(quoteRevenue(q), 4000);
   assert.equal(v.quoteServices(q)[0].fr, 'Assistance visa – Bénin');
   const html = v.validatedQuoteHtml({ ...q, date: '2026-12-03', currency: 'USD', legs: [{ date: '2026-12-11', from: 'GOBD', to: 'DFFD', pax: 1 }] }, { client: { name: 'Test' }, company: { name: 'One Sky' } });
   assert.match(html, /USD 105,000\.00/);

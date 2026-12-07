@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../App.jsx';
-import { CURRENCIES, invoiceStatus, invoiceAgeBucket, monthKeys, monthLabel, quoteTotal, quoteRevenue, niceStep, formatDate, today, addDays } from '../lib/domain.js';
+import { CURRENCIES, invoiceStatus, invoiceAgeBucket, monthKeys, monthLabel, quoteTotal, quoteRevenue, invoiceCommission, niceStep, formatDate, today, addDays } from '../lib/domain.js';
 import { Head, HBar, FormModal } from '../components/ui.jsx';
 import { QuoteEditor, exportQuotePdf, STATUS_LABEL, isValidated } from '../components/Quote.jsx';
 import { api } from '../lib/api.js';
@@ -39,7 +39,8 @@ export default function Finance() {
   const [quote, setQuote] = useState(null);
   // Open on the first status that has quotes, so the table is not empty when there is work to show.
   const [qf, setQf] = useState(() => data.quotes.some(q => !isValidated(q)) ? 'client' : data.quotes.length ? 'valid' : 'client');
-  const sum = list => list.reduce((s, i) => s + inCur(i.amount, i.currency), 0);
+  // Accounts count commissions only (ABDEL): the rest of an invoice is paid on to the operator.
+  const sum = list => list.reduce((s, i) => s + inCur(invoiceCommission(i), i.currency), 0);
   const withSt = data.invoices.map(i => ({ ...i, st: invoiceStatus(i) }));
   const months = monthKeys(6);
   const collected = months.map(m => sum(withSt.filter(i => i.paidDate?.startsWith(m))));
@@ -48,7 +49,7 @@ export default function Finance() {
   const buckets = [0, 1, 2, 3].map(b => sum(unpaid.filter(i => invoiceAgeBucket(i) === b)));
   const list = withSt.filter(i => filter === 'Toutes' || i.st === filter).sort((a, b) => (b.issueDate || '').localeCompare(a.issueDate || ''));
   const thisMonth = today().slice(0, 7);
-  // Only commissions and visa count in the accounts (ABDEL): the flight itself is paid to the operator.
+  // Only commissions count in the accounts (ABDEL).
   const qsum = list => list.reduce((s, q) => s + inCur(quoteRevenue(q), q.currency), 0);
   // Two groups (ABDEL, 0.10.0): client quotes, then validated quotes which print the FR-EN quotation.
   const GROUPS = { client: q => !isValidated(q), valid: isValidated };
@@ -60,7 +61,8 @@ export default function Finance() {
   const fields = [
     { key: 'clientId', label: 'Client', type: 'select', required: true, blank: true, options: data.clients.map(c => ({ value: c.id, label: c.name })) },
     { key: 'label', label: 'Objet (ex. Vol Paris – Genève du 12 déc.)' },
-    { key: 'amount', label: 'Montant', type: 'number', required: true },
+    { key: 'amount', label: 'Montant facturé au client', type: 'number', required: true },
+    { key: 'commission', label: 'Dont commission (seul montant comptabilisé)', type: 'number' },
     { key: 'currency', label: 'Devise', type: 'select', options: Object.entries(CURRENCIES).map(([k, c]) => ({ value: k, label: `${c.label} (${c.symbol})` })) },
     { key: 'issueDate', label: "Date d'émission", type: 'date', required: true },
     { key: 'dueDate', label: 'Échéance', type: 'date', required: true },
@@ -72,14 +74,14 @@ export default function Finance() {
       <Head title="Suivi des devis" kpis={[
         { value: byStatus('client').length, label: 'devis client' },
         { value: byStatus('valid').length, label: 'devis validés' },
-        { value: money(qsum(byStatus('valid')), cur), label: 'commissions + visa des devis validés' }
+        { value: money(qsum(byStatus('valid')), cur), label: 'commissions des devis validés' }
       ]} />
       <div className="panel">
         <div className="bar"><h2 style={{ margin: 0 }}>Devis</h2>
           <div className="seg">{QF.map(([v, l]) => <button key={l} aria-pressed={v === qf} onClick={() => setQf(v)}>{l} ({byStatus(v).length})</button>)}</div>
           <span className="spacer" /><button className="btn" disabled={!data.clients.length} onClick={() => setQuote({ date: today(), validityDays: 7, currency: data.settings.displayCurrency, status: 'Devis', lines: [{ label: '', amount: '' }] })}>+ Nouveau devis</button></div>
         <div className="scroll"><table>
-          <thead><tr><th>N°</th><th>Client</th><th>Trajet</th><th>Date du vol</th><th className="n">Prix tout compris</th><th className="n">Commission + visa</th><th>Statut</th><th /></tr></thead>
+          <thead><tr><th>N°</th><th>Client</th><th>Trajet</th><th>Date du vol</th><th className="n">Prix tout compris</th><th className="n">Commission</th><th>Statut</th><th /></tr></thead>
           <tbody>{quotes.map(q => {
             const next = !isValidated(q) ? 'Validé' : null;
             return (
@@ -88,6 +90,7 @@ export default function Finance() {
                 <td className="n">{money(quoteTotal(q), q.currency)}</td><td className="n"><b>{quoteRevenue(q) ? money(quoteRevenue(q), q.currency) : '—'}</b></td><td><span className={'st ' + (ST_Q[q.status] || 'due')}>{STATUS_LABEL[q.status] || q.status}</span></td>
                 <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
                   {next && <button className="btn small" onClick={e => { e.stopPropagation(); setQuote({ ...q, status: 'Validé' }); }}>Valider</button>}
+                  {isValidated(q) && <button className="btn ghost small" style={{ marginLeft: 4 }} title="Créer la facture avec la commission de ce devis" onClick={e => { e.stopPropagation(); setInv({ number: '', clientId: q.clientId, label: q.route ? `Vol ${q.route}` : 'Vol affrété', amount: quoteTotal(q), commission: Number(q.commission) || '', currency: q.currency, issueDate: today(), dueDate: addDays(today(), 30), quoteId: q.id }); }}>Facturer</button>}
                   <button className="btn ghost small" style={{ marginLeft: 4 }} onClick={e => { e.stopPropagation(); exportQuotePdf(q, data, notify); }}>{isValidated(q) ? 'Cotation PDF' : 'PDF'}</button>
                 </td>
               </tr>
@@ -96,22 +99,23 @@ export default function Finance() {
         {quotes.length === 0 && <p className="sub">{data.quotes.length ? (qf === 'valid' ? 'Aucun devis validé. Ouvrez un devis client et cliquez sur « Valider ».' : 'Aucun devis client.') : 'Aucun devis. Créez-en un depuis l’onglet Devis, à partir du trajet et du nombre de passagers.'}</p>}
       </div>
       <div className="grid">
-        <section className="panel"><h2>Trésorerie sur 6 mois</h2><p className="sub" style={{ marginTop: -6 }}>Encaissé (trait plein) et facturé (pointillé)</p>
+        <section className="panel"><h2>Commissions sur 6 mois</h2><p className="sub" style={{ marginTop: -6 }}>Commissions encaissées (trait plein) et facturées (pointillé)</p>
           <CashChart months={months} collected={collected} invoiced={invoiced} cur={cur} money={money} /></section>
-        <section className="panel"><h2>Ancienneté des impayés</h2>
+        <section className="panel"><h2>Commissions impayées par ancienneté</h2>
           {['0–30 jours', '31–60 jours', '61–90 jours', 'Plus de 90 jours'].map((label, i) => <HBar key={label} label={label} value={buckets[i]} max={Math.max(...buckets)} color="var(--bad)" text={money(buckets[i], cur)} />)}
-          <p className="sub">Âge compté depuis la date d'émission de la facture.</p></section>
+          <p className="sub">Commissions des factures non payées, selon l’âge de la facture.</p></section>
       </div>
       <div className="panel">
         <div className="bar"><h2 style={{ margin: 0 }}>Factures</h2>
           <div className="seg">{['Toutes', 'Payée', 'À venir', 'En retard'].map(s => <button key={s} aria-pressed={s === filter} onClick={() => setFilter(s)}>{s}</button>)}</div>
           <span className="spacer" /><button className="btn" disabled={!data.clients.length} onClick={async () => setInv({ number: '', currency: data.settings.displayCurrency, issueDate: today(), dueDate: addDays(today(), 30) })}>+ Nouvelle facture</button></div>
         <div className="scroll"><table>
-          <thead><tr><th>N°</th><th>Client</th><th>Objet</th><th>Échéance</th><th className="n">Montant</th><th>Statut</th><th /></tr></thead>
+          <thead><tr><th>N°</th><th>Client</th><th>Objet</th><th>Échéance</th><th className="n">Montant facturé</th><th className="n">Commission</th><th>Statut</th><th /></tr></thead>
           <tbody>{list.map(i => (
             <tr key={i.id} className="click" tabIndex={0} onClick={() => setInv(i)}>
               <td>{i.number}</td><td>{byId('clients', i.clientId)?.name}</td><td>{i.label}</td><td>{formatDate(i.dueDate, true)}</td>
               <td className="n">{money(i.amount, i.currency)}{i.currency !== cur && <div className="sub">{new Intl.NumberFormat('fr-FR').format(i.amount)} {CURRENCIES[i.currency].symbol}</div>}</td>
+              <td className="n"><b>{invoiceCommission(i) ? money(invoiceCommission(i), i.currency) : '—'}</b></td>
               <td><span className={'st ' + ST_CLASS[i.st]}>{i.st}</span></td>
               <td>{!i.paidDate && <button className="btn ghost small" onClick={e => { e.stopPropagation(); save('invoices', { id: i.id, paidDate: today() }); notify('Facture marquée payée.'); }}>Marquer payée</button>}</td>
             </tr>

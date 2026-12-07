@@ -152,7 +152,7 @@ function ValidatedFields({ q, set }) {
 
 // « Cotation » part of a quote (ABDEL): one visa line per country with its cost, paid options with
 // their cost, and the broker's commission. All of it goes into the all-in price; only the
-// commission and the visas are booked as revenue.
+// commission is booked as revenue.
 function CotationFields({ q, set }) {
   const visas = quoteVisas(q), options = quoteOptions(q);
   const m = v => formatMoney(v, q.currency, { compact: false });
@@ -195,7 +195,7 @@ function CotationFields({ q, set }) {
         <tr><td>Options ({options.length})</td><td className="n">{m(sum(options))}</td></tr>
         <tr><td>Commission</td><td className="n">{m(Number(q.commission) || 0)}</td></tr>
         <tr className="tot"><td>Prix tout compris</td><td className="n">{m(quoteTotal(q))}</td></tr>
-        <tr className="rev"><td>Comptabilisé (commission + VISA)</td><td className="n">{m(quoteRevenue(q))}</td></tr>
+        <tr className="rev"><td>Comptabilisé (commission)</td><td className="n">{m(quoteRevenue(q))}</td></tr>
       </tbody></table>
     </div>
   );

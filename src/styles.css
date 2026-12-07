@@ -130,7 +130,6 @@ tr.click:focus-visible{outline:none}tr.click:focus-visible td:first-child{box-sh
 .brand{display:flex;align-items:center;gap:8px;padding:2px 8px 6px}
 .logo-img{height:24px;width:auto;max-width:150px;display:block}
 .logo-icon{display:none;width:32px;height:32px;border-radius:8px}
-.brand-crm{font-size:12px;font-weight:650;color:var(--mute);letter-spacing:.04em}
 .nav{display:flex;flex-direction:column;gap:14px;flex:1}
 .nav-group{display:flex;flex-direction:column;gap:2px}
 .nav-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);padding:0 10px 4px}
@@ -148,7 +147,7 @@ tr.click:focus-visible{outline:none}tr.click:focus-visible td:first-child{box-sh
 @media (max-width:1100px){
   .app{grid-template-columns:72px minmax(0,1fr)}
   .side{padding:14px 10px;align-items:stretch}
-  .logo-img,.brand-crm,.nav-label,.nav-title,.cur-block .nav-title{display:none}
+  .logo-img,.nav-label,.nav-title,.cur-block .nav-title{display:none}
   .logo-icon{display:block}.brand{justify-content:center;padding:0 0 6px}
   .nav-item{justify-content:center;position:relative;padding:10px}
   .nav-badge{position:absolute;top:2px;right:2px;min-width:17px;height:17px;font-size:10.5px;padding:0 4px}

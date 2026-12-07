@@ -103,7 +103,7 @@ export default function App() {
     <Ctx.Provider value={ctx}>
       <div className="app">
         <aside className="side">
-          <div className="brand"><img src={logoUrl} alt="One Sky, Many Worlds" className="logo-img" /><img src={iconUrl} alt="One Sky" className="logo-icon" /><span className="brand-crm">CRM</span></div>
+          <div className="brand"><img src={logoUrl} alt="One Sky, Many Worlds" className="logo-img" /><img src={iconUrl} alt="One Sky" className="logo-icon" /></div>
           <nav className="nav" aria-label="Menu principal">
             {GROUPS.map(([g, keys]) => (
               <div className="nav-group" key={g}><div className="nav-title">{g}</div>{keys.map(k => NavItem(byKey(k)))}</div>

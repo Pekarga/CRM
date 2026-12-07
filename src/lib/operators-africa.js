@@ -19,6 +19,10 @@ const TELQUEL = { label: 'TelQuel, « Jets privés » (août 2017)', url: 'https
 const FE_CAIRO = { label: 'The Flying Engineer, opérateurs charter du Caire', url: 'https://theflyingengineer.com/best-private-jet-charter-companies-in-cairo' };
 const EWAYS = { label: 'Eways Aviation, panorama de l’aviation nigériane (2020)', url: 'https://eways-aviation.com/blog/business-to-freight-a-deep-look-at-nigerias-diverse-aviation-landscape' };
 
+const BAN_AFRICA_NOTE = 'Flotte et contact réservés aux abonnés de l’annuaire Business Air News : à compléter auprès de l’opérateur.';
+const ban = (name, country, city, recnum) => op({ name, country, city, notes: BAN_AFRICA_NOTE, checkedOn: '2026-12-07',
+  sources: [{ label: `Business Air News, fiche ${name}`, url: `https://www.businessairnews.com/hb_charterpage.html?recnum=${recnum}` }] });
+
 export const AFRICA_SEED = [
   // Maroc
   op({
@@ -202,9 +206,208 @@ export const AFRICA_SEED = [
       { label: 'Wikipedia, compagnies aériennes du Burkina Faso', url: 'https://en.wikipedia.org/wiki/List_of_airlines_of_Burkina_Faso' }
     ]
   }),
+  // Afrique : fiches détaillées (vérifiées le 7 décembre 2026)
+  op({
+    name: 'Max’air', country: 'Côte d’Ivoire', city: 'Abidjan', airports: 'DIAP Abidjan Félix-Houphouët-Boigny', aocCountry: 'Côte d’Ivoire', aocNumber: '003/2019/PEA/ANAC/DC',
+    fleet: '1 Beechcraft King Air B200 (7 passagers, aussi fret)', categories: ['Turbopropulseur'], specialties: 'Groupe IAS (International Aircraft Services)',
+    phone: '+225 27 21 58 01 65', email: 'maxair@iasgroup.aero', website: 'https://www.maxairaviation.com', aircraft: [['kingair200', '', 1, '7 passagers']],
+    checkedOn: '2026-12-07', sources: [{ label: 'Business Air News, fiche Max’air', url: 'https://www.businessairnews.com/hb_charterpage.html?recnum=145178' }]
+  }),
+  op({
+    name: 'Sahel Aviation Service', country: 'Mali', city: 'Bamako', airports: 'GABS Bamako-Sénou', aocCountry: 'Mali', aocNumber: 'ML-001',
+    fleet: '4 Beechcraft 1900C (15 pax), 5 Beechcraft 1900D (19 pax, aussi fret), 1 Embraer ERJ-145 (49 pax)', categories: ['Turbopropulseur', 'Gros porteur'],
+    phone: '+223 91 83 98 91', email: 'director.general@sahelaviation.com', website: 'https://www.sahelaviationservice.com',
+    aircraft: [['b1900d', '', 4, 'Beechcraft 1900C, 15 passagers'], ['b1900d', '', 5, '19 passagers'], ['erj145', '', 1, '49 passagers']],
+    checkedOn: '2026-12-07', sources: [{ label: 'Business Air News, fiche Sahel Aviation Service', url: 'https://www.businessairnews.com/hb_charterpage.html?recnum=142826' }]
+  }),
+  op({
+    name: 'Tamara Niger Aviation', country: 'Niger', city: 'Niamey', airports: 'DRRN Niamey Diori-Hamani', aocCountry: 'Niger', aocNumber: '004/2018/ANAC/DG/DNSV',
+    fleet: '3 Beechcraft 1900D (19 passagers), évacuation sanitaire', categories: ['Turbopropulseur'], specialties: 'Charter passagers et évacuation sanitaire',
+    phone: '+227 96 96 15 97', email: 'info@tamaranigeraviation.com', website: 'https://www.tamaranigeraviation.com', aircraft: [['b1900d', '', 3, '19 passagers']],
+    checkedOn: '2026-12-07', sources: [{ label: 'Business Air News, fiche Tamara Niger Aviation', url: 'https://www.businessairnews.com/hb_charterpage.html?recnum=141220' }]
+  }),
+  op({
+    name: 'Faso Aircraft Services', country: 'Burkina Faso', city: 'Ouagadougou', airports: 'DFFD Ouagadougou', aocCountry: 'Burkina Faso', aocNumber: '001/2019/PEA/ANAC/DG',
+    fleet: '3 hélicoptères Airbus AS365 N3 (11 passagers)', specialties: 'Hélicoptères : transport, évacuation sanitaire, offshore, travail aérien. Groupe IAS (International Aircraft Services).',
+    phone: '+226 77 00 00 10', email: 'info@ias-helico.com', website: 'https://aviation-fas.com',
+    checkedOn: '2026-12-07', sources: [{ label: 'Business Air News, fiche Faso Aircraft Services', url: 'https://www.businessairnews.com/hb_charterpage.html?recnum=172813' }]
+  }),
+  op({
+    name: 'Equaflight', country: 'Congo', city: 'Pointe-Noire', airports: 'FCPP Pointe-Noire',
+    fleet: 'Falcon 900 (« 900X » selon la source), Beechcraft 1900C, Embraer ERJ-135 (flotte 2019)', categories: ['Turbopropulseur', 'Long-courrier', 'Gros porteur'],
+    specialties: 'Charter d’affaires sous la marque Equajet ; groupe Regourd Aviation (Amelia). Certifiée IOSA.', regions: 'Afrique centrale', website: 'https://www.equaflight.com',
+    aircraft: [['f900ex', '', 1, '« Falcon 900X » selon la source, version exacte à confirmer'], ['b1900d', '', 1, 'Beechcraft 1900C, 19 places'], ['erj145', '', 1, 'ERJ-135, 37 places']],
+    notes: 'Flotte datée de 2019 et compagnie inscrite sur la liste noire de l’UE (comme toutes les compagnies du Congo) : à vérifier. Téléphone et e-mail à compléter.',
+    checkedOn: '2026-12-07', sources: [{ label: 'Wikipedia, Equaflight', url: 'https://en.wikipedia.org/wiki/Equaflight' }]
+  }),
+  op({
+    name: 'Cronos Airlines', country: 'Guinée équatoriale', city: 'Malabo', airports: 'FGSL Malabo',
+    fleet: '1 Embraer ERJ-145MP, 1 Embraer 175 (août 2025)', categories: ['Gros porteur'], specialties: 'Passagers et fret ; aussi présente à Johannesburg selon Business Air News', website: 'https://cronosair.com/en/',
+    aircraft: [['erj145', '', 1, 'ERJ-145MP']], notes: 'Interdite de vol dans l’UE. Téléphone et e-mail à compléter.',
+    checkedOn: '2026-12-07', sources: [{ label: 'Wikipedia, Cronos Airlines', url: 'https://en.wikipedia.org/wiki/Cronos_Airlines' }, { label: 'Business Air News, fiche Cronos Airlines', url: 'https://www.businessairnews.com/hb_charterpage.html?recnum=146639' }]
+  }),
+  op({
+    name: 'Naweza Airways', country: 'RD Congo', city: 'Kinshasa', airports: 'FZAA Kinshasa N’Djili', fleet: 'Cessna 550 Citation Bravo', categories: ['Jet léger'],
+    aircraft: [['citation2', '9S-PFJ', 1, 'Citation Bravo (550), msn 550-1092, arrivé en juin 2024']],
+    notes: 'Premier appareil reçu en 2024. Contact à compléter.', checkedOn: '2026-12-07',
+    sources: [{ label: 'ch-aviation, « DR Congo’s Naweza Airways adds first aircraft, a C550 » (juillet 2024)', url: 'https://ch-aviation.com/news/142558-dr-congos-naweza-airways-adds-first-aircraft-a-c550' }]
+  }),
+  op({
+    name: 'Westair Aviation', country: 'Namibie', city: 'Windhoek', airports: 'FYWE Windhoek Eros',
+    fleet: 'Plus de 30 appareils Embraer, Beechcraft et Cessna, dont des ERJ-145 et ERJ-135 ; Reims-Cessna F406', categories: ['Turbopropulseur', 'Gros porteur'],
+    specialties: 'Depuis 1967 ; maison mère de FlyNamibia ; affrètement, industrie minière et pétrolière', regions: 'Afrique australe',
+    phone: '+264 83 937 8247', email: 'reservations@westair.com.na', website: 'https://www.westair.com.na', aircraft: [['erj145', '', null, 'ERJ-145 et ERJ-135']],
+    notes: 'Adresse : PO Box 407, Aviation Road, Eros Airport, Windhoek. Accueil : reception@westair.com.na.', checkedOn: '2026-12-07',
+    sources: [{ label: 'Westair Aviation, page Contact', url: 'https://www.westair.com.na/contact/' }, { label: 'Wikipedia, Westair Aviation', url: 'https://en.wikipedia.org/wiki/Westair_Aviation' }]
+  }),
+  op({
+    name: 'Executive Air', country: 'Zimbabwe', city: 'Harare', airports: 'FVRG Harare', aocCountry: 'Zimbabwe', aocNumber: '177/20',
+    fleet: 'Cessna 206, Cessna 208 Grand Caravan (12 places), Beechcraft King Air 200 (8 places)', categories: ['Turbopropulseur'],
+    specialties: 'Charter passagers et fret, évacuation sanitaire (avec CIMAS et EMRAS), école de pilotage', regions: 'Zimbabwe, Zambie, Mozambique, Afrique du Sud, Botswana, Namibie',
+    phone: '+263 8677 007 547', website: 'https://www.execair.co.zw', aircraft: [['caravan', '', null], ['kingair200', '', null, '8 places']],
+    notes: 'Évacuations d’urgence : +263 772 472 593. E-mail via le formulaire de devis du site.', checkedOn: '2026-12-07',
+    sources: [{ label: 'Executive Air, site officiel', url: 'https://www.execair.co.zw/' }]
+  }),
+  op({
+    name: 'Flightlink', country: 'Tanzanie', city: 'Dar es Salaam ; Nairobi', airports: 'HTDA Dar es Salaam, HKNW Nairobi Wilson',
+    specialties: 'Vols réguliers et affrètement privé (Tanzanie, Kenya, Zanzibar)', regions: 'Afrique de l’Est',
+    phone: '+255 750 017 230', email: 'centralreservations@flightlink.co.tz', website: 'https://flightlink.co.tz',
+    notes: 'Kenya : reservations.kenya@flightlink.co.tz, +254 207 903 652. WhatsApp : +255 794 938 635. Flotte à compléter.', checkedOn: '2026-12-07',
+    sources: [{ label: 'Flightlink, page Contact', url: 'https://flightlink.co.tz/contact' }, { label: 'Business Air News, fiche Flightlink', url: 'https://www.businessairnews.com/hb_charterpage.html?recnum=141177' }]
+  }),
+  op({
+    name: 'Kampala Executive Aviation', country: 'Ouganda', city: 'Kampala', airports: 'Aérodrome de Kajjansi',
+    fleet: 'Beechcraft 1900D, Cessna 208 Caravan EX, Cessna 210, Cessna 206, Diamond DA42 ; hélicoptères Bell 412 et AS350 B3+', categories: ['Turbopropulseur'],
+    aircraft: [['b1900d', '', 1], ['caravan', '', 1, 'Caravan EX']], notes: 'Téléphone et e-mail à compléter.', checkedOn: '2026-12-07',
+    sources: [{ label: 'The Flying Engineer, fiche Kampala Executive Aviation', url: 'https://theflyingengineer.com/listing/kampala-executive-aviation/' }, { label: 'Business Air News, fiche KEA', url: 'https://www.businessairnews.com/hb_charterpage.html?recnum=142696' }]
+  }),
+  op({
+    name: 'Royal Air Charters', country: 'Zambie', city: 'Lusaka', airports: 'FLKK Lusaka',
+    fleet: 'Embraer E145 (9J-TST), 2 Embraer 120 Brasilia, Cessna 208B Grand Caravan, Beechcraft King Air 350 (2019)', categories: ['Turbopropulseur', 'Gros porteur'],
+    aircraft: [['erj145', '9J-TST', 1], ['caravan', '', 1], ['kingair350', '', 1]], notes: 'Flotte datée de 2019 : à vérifier. Contact à compléter.', checkedOn: '2026-12-07',
+    sources: [{ label: 'ch-aviation, « Zambia’s Royal Air Charters details E145 plans » (2019)', url: 'https://www.ch-aviation.com/news/82233-zambias-royal-air-charters-details-e145-plans' }, { label: 'Business Air News, fiche Royal Air Charters', url: 'https://www.businessairnews.com/hb_charterpage.html?recnum=140232' }]
+  }),
+
+  // Pays complétés le 7 décembre 2026 à partir de l’annuaire charter Business Air News (nom et base publics ;
+  // flotte et contacts réservés aux abonnés : à compléter auprès de l’opérateur).
+  // Algérie
+  ban('Air Express Algeria', 'Algérie', 'Hassi Messaoud', 140119),
+  ban('Star Aviation Algeria', 'Algérie', 'Hassi Messaoud', 140120),
+  ban('Tassili Travail Aérien', 'Algérie', 'Alger', 171441),
+  // Bénin
+  ban('Benin Airlines', 'Bénin', 'Cotonou', 171442),
+  // Botswana
+  ban('Air Botswana', 'Botswana', 'Gaborone', 131331),
+  ban('Flying Mission Services', 'Botswana', 'Gaborone', 141271),
+  ban('Kalahari Air Services', 'Botswana', 'Gaborone', 141261),
+  ban('Mack Air', 'Botswana', 'Maun', 141264),
+  ban('Major Blue Air', 'Botswana', 'Gaborone ; Maun', 141285),
+  ban('Moremi Air Services', 'Botswana', 'Maun', 146646),
+  ban('Safari Air Botswana', 'Botswana', 'Maun', 168879),
+  // République centrafricaine
+  ban('Via Air', 'République centrafricaine', 'Bangui', 168170),
+  // Tchad
+  ban('Avmax (Tchad)', 'Tchad', 'N’Djamena', 151069),
+  // Éthiopie
+  ban('Abyssinian Flight Services', 'Éthiopie', 'Addis-Abeba', 139401),
+  ban('Aquarius Aviation', 'Éthiopie', 'Addis-Abeba', 147447),
+  ban('East African Aviation', 'Éthiopie', 'Addis-Abeba', 151484),
+  ban('Ethiopian Airlines (affrètement)', 'Éthiopie', 'Addis-Abeba', 171136),
+  ban('National Airways', 'Éthiopie', 'Addis-Abeba', 147653),
+  ban('Trans Nation Airways', 'Éthiopie', 'Addis-Abeba', 141293),
+  ban('Zemen Flying Service', 'Éthiopie', 'Addis-Abeba', 147651),
+  // Côte d’Ivoire
+  ban('International Aircraft Services', 'Côte d’Ivoire', 'Abidjan', 140058),
+  // Lesotho
+  ban('MGC Aviation', 'Lesotho', 'Maseru', 171443),
+  // Liberia
+  ban('Liberty Aviation Group / Liberty Airlines', 'Liberia', 'Monrovia', 148271),
+  // Libye
+  ban('Air Libya', 'Libye', 'Benghazi', 170458),
+  ban('Hala Air', 'Libye', 'Tripoli', 171447),
+  ban('Libyan Air Ambulance', 'Libye', 'Tripoli', 167387),
+  ban('United Aviation', 'Libye', 'Tripoli', 139602),
+  // Madagascar
+  ban('Aeromarine', 'Madagascar', 'Antananarivo', 141267),
+  ban('G.S. Aviation', 'Madagascar', 'Antananarivo', 139410),
+  ban('HFF Travel Airways', 'Madagascar', 'Antananarivo', 170330),
+  ban('Madagascar Trans Air', 'Madagascar', 'Antananarivo', 147662),
+  ban('Trans Ocean Airways', 'Madagascar', 'Antananarivo', 141295),
+  // Malawi
+  ban('Zebu Air', 'Malawi', 'Lilongwe', 174110),
+  // Mali
+  ban('Malian Aero Company', 'Mali', 'Bamako', 141269),
+  // Mauritanie
+  ban('Class Aviation', 'Mauritanie', 'Nouakchott', 166644),
+  ban('Global Aviation', 'Mauritanie', 'Nouakchott', 166613),
+  // Namibie
+  ban('Bay Air Aviation', 'Namibie', 'Windhoek ; Walvis Bay ; Tsumeb', 156720),
+  ban('Desert Air', 'Namibie', 'Windhoek', 140060),
+  ban('Expedite Aviation', 'Namibie', 'Swakopmund ; Tsumeb', 147705),
+  ban('Namibia Aviation Services', 'Namibie', 'Windhoek', 172243),
+  ban('Scenic Air', 'Namibie', 'Windhoek', 146009),
+  ban('Soaring Safaris', 'Namibie', 'Windhoek', 143353),
+  // Rwanda
+  ban('Akagera Aviation', 'Rwanda', 'Kigali', 140330),
+  // Seychelles
+  ban('Air Seychelles', 'Seychelles', 'Mahé', 132394),
+  ban('Islands Development Company', 'Seychelles', 'Mahé', 163375),
+  ban('Zil Air', 'Seychelles', 'Mahé', 140039),
+  // Somalie
+  ban('Premier Airlines', 'Somalie', 'Mogadiscio ; Nairobi ; Juba', 169588),
+  ban('Starsky Aviation', 'Somalie', 'Mogadiscio', 172798),
+  // Soudan
+  ban('Badr Airlines', 'Soudan', 'Port-Soudan', 131511),
+  ban('Blue Bird Aviation', 'Soudan', 'Khartoum', 151238),
+  // Tanzanie
+  ban('Air Excel', 'Tanzanie', 'Arusha', 140088),
+  ban('Air Tanzania', 'Tanzanie', 'Dar es Salaam', 170620),
+  ban('Arusha Medivac', 'Tanzanie', 'Arusha', 159940),
+  ban('As Salaam Air', 'Tanzanie', 'Zanzibar', 140870),
+  ban('Auric Air Services', 'Tanzanie', 'Arusha ; Dar es Salaam ; Mwanza', 140875),
+  ban('Coastal Aviation', 'Tanzanie', 'Arusha ; Dar es Salaam', 141252),
+  ban('Fly Safari Air Link', 'Tanzanie', 'Dar es Salaam', 141265),
+  ban('Fly Zanzibar', 'Tanzanie', 'Zanzibar', 170618),
+  ban('Grumeti Air', 'Tanzanie', 'Arusha', 159941),
+  ban('Kili Medair Aviation', 'Tanzanie', 'Kilimandjaro', 168253),
+  ban('Miracle Air', 'Tanzanie', 'Arusha', 170600),
+  ban('My Fly Aviation', 'Tanzanie', 'Zanzibar', 170296),
+  ban('Precision Air Services', 'Tanzanie', '', 168250),
+  ban('Regional Air Services', 'Tanzanie', 'Arusha', 132055),
+  ban('Safari Plus', 'Tanzanie', 'Dar es Salaam', 141214),
+  ban('Shine Aviation', 'Tanzanie', '', 159945),
+  ban('Tanzanair', 'Tanzanie', 'Dar es Salaam', 139404),
+  ban('Tropical Air (Zanzibar)', 'Tanzanie', 'Arusha', 141260),
+  ban('Unity Air', 'Tanzanie', 'Zanzibar', 170621),
+  ban('Zantas Air Services', 'Tanzanie', 'Arusha', 139405),
+  // Tunisie
+  ban('Tunisair Express', 'Tunisie', 'Tunis', 171790),
+  ban('Tunisavia', 'Tunisie', 'Tunis ; Sfax', 141258),
+  // Ouganda
+  ban('Aerolink Uganda', 'Ouganda', 'Kampala', 159523),
+  ban('Air Serv', 'Ouganda', 'Kampala ; Juba', 139400),
+  ban('Asante Aviation', 'Ouganda', 'Kampala', 151488),
+  ban('BAR Aviation', 'Ouganda', 'Kampala', 162672),
+  ban('Eagle Air', 'Ouganda', 'Kampala ; Arua', 131754),
+  ban('Kush Air', 'Ouganda', 'Kampala', 170884),
+  // Zambie
+  ban('Ngwazi Air Charters', 'Zambie', 'Lusaka ; Ndola', 146908),
+  ban('ProCharter Zambia', 'Zambie', 'Lusaka', 140122),
+  ban('Proflight Zambia', 'Zambie', 'Lusaka', 140123),
+  ban('Staravia Zambia', 'Zambie', 'Lusaka', 140124),
+  ban('United Air Charters', 'Zambie', '', 142934),
+  ban('Zambia Flying Doctor Service', 'Zambie', 'Ndola', 170727),
+  // Zimbabwe
+  ban('Guthrie Aviation', 'Zimbabwe', 'Harare', 140613),
+  ban('Halsted’s Aviation Corporation', 'Zimbabwe', 'Harare ; Victoria Falls', 141217)
 ];
 
 export const COVERAGE_AFRICA = {
-  covered: ['Afrique du Sud', 'Kenya', 'Maroc', 'Égypte', 'Nigeria', 'Ghana', 'Sénégal', 'Gabon', 'Angola', 'Djibouti', 'Burkina Faso'],
-  thin: ['Algérie', 'Tunisie', 'Libye', 'Éthiopie', 'Tanzanie', 'Ouganda', 'Rwanda', 'Côte d’Ivoire', 'Cameroun', 'RD Congo', 'Congo', 'Mali', 'Niger', 'Togo', 'Bénin', 'Guinée', 'Tchad', 'Guinée équatoriale', 'Mozambique', 'Namibie', 'Botswana', 'Zambie', 'Zimbabwe', 'Madagascar', 'Maurice', 'Soudan']
+  covered: ['Afrique du Sud', 'Kenya', 'Maroc', 'Égypte', 'Nigeria', 'Ghana', 'Sénégal', 'Gabon', 'Angola', 'Djibouti', 'Burkina Faso',
+    'Algérie', 'Tunisie', 'Libye', 'Éthiopie', 'Tanzanie', 'Ouganda', 'Rwanda', 'Côte d’Ivoire', 'RD Congo', 'Congo', 'Mali', 'Niger', 'Bénin', 'Tchad',
+    'Guinée équatoriale', 'Namibie', 'Botswana', 'Zambie', 'Zimbabwe', 'Madagascar', 'Soudan', 'Mauritanie', 'Liberia', 'Lesotho', 'Malawi',
+    'République centrafricaine', 'Seychelles', 'Somalie'],
+  // No public source listed an aeroplane charter operator based there (December 2026).
+  thin: ['Cameroun', 'Togo', 'Guinée', 'Mozambique', 'Maurice', 'Sierra Leone', 'Gambie', 'Cap-Vert', 'Guinée-Bissau', 'Burundi', 'Érythrée',
+    'Soudan du Sud', 'Eswatini', 'Comores', 'São Tomé-et-Principe']
 };

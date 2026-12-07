@@ -83,7 +83,7 @@ export const AIRCRAFT_TYPES = [
   t('merlin', 'Fairchild Merlin (SA226)', 'Turbopropulseur', null, null, null, null, '', ['merlin', 'sa226']),
   t('do328', 'Dornier 328', 'Turbopropulseur', null, 30, null, null, '', ['do328', 'dornier 328']),
   t('erj145', 'Embraer ERJ-135 / 145', 'Gros porteur', null, 37, null, null, '', ['erj-145', 'erj-135', 'embraer 145']),
-  t('b1900d', 'Beechcraft 1900D', 'Turbopropulseur', 1279, 12, 280,
+  t('b1900d', 'Beechcraft 1900 / 1900D', 'Turbopropulseur', 1279, 12, 280,
     { label: `${BJT} Beech 1900D`, url: 'https://www.bjtonline.com/node/11396' }, ALL_SEATS, ['1900d', 'beech 1900', 'beechcraft 1900']),
   t('atr72', 'ATR 72-500 / 72-600', 'Turbopropulseur', 758, 72, null,
     { label: 'ATR, fiche ATR 72-600', url: 'https://www.atr-aircraft.com/wp-content/uploads/2020/07/Factsheets_-_ATR_72-600.pdf' }, 'avec le maximum de passagers (ATR 72-600)', ['atr 72', 'atr72', 'atr 72-600', 'atr 72-500']),

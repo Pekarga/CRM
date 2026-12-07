@@ -1,7 +1,9 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useApp } from '../App.jsx';
+import { api } from '../lib/api.js';
+import { TYPE_PHOTOS } from '../lib/aircraft-photos.js';
 
-// Fuselage length and engine style by category, for the drawing shown until a photo is added.
+// Fuselage length and engine style by category, for the drawing shown when no photo can be shown.
 const SHAPE = {
   'Turbopropulseur': { len: 150, prop: true },
   'Jet très léger': { len: 150 }, 'Jet léger': { len: 165 }, 'Jet léger supérieur': { len: 175 },
@@ -44,11 +46,14 @@ function toSmallJpeg(file) {
   });
 }
 
-// Photo of an aircraft model (added once by the user, reused everywhere), or a drawing by category.
+// Photo of an aircraft model: the user's own photo if added, else a real photo of the model from Wikimedia Commons
+// (with its author and licence), else a drawing by category (offline, or a model without a photo).
 export function AircraftVisual({ type, height = 150, editable = false }) {
   const { data, setSettings, notify } = useApp();
   const input = useRef(null);
-  const photo = type && data.settings.typePhotos?.[type.key];
+  const [failed, setFailed] = useState(false);
+  const own = type && data.settings.typePhotos?.[type.key];
+  const stock = !own && !failed && type ? TYPE_PHOTOS[type.key] : null;
   const pick = async e => {
     const f = e.target.files?.[0];
     e.target.value = '';
@@ -64,12 +69,19 @@ export function AircraftVisual({ type, height = 150, editable = false }) {
     delete next[type.key];
     await setSettings({ typePhotos: next });
   };
+  const open = (e, url) => { e.preventDefault(); e.stopPropagation(); api.openExternal(url); };
   return (
     <div className="ac-visual" style={{ height }}>
-      {photo ? <img src={photo} alt={type.label} /> : <Drawing category={type?.category} />}
+      {own ? <img src={own} alt={type.label} />
+        : stock ? <img src={stock.url} alt={`${type.label} (photo du modèle)`} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+        : <Drawing category={type?.category} />}
+      {stock && <div className="ac-credit" title="Photo du modèle, pas forcément l’appareil de l’opérateur">
+        Photo : <a href={stock.page} onClick={e => open(e, stock.page)}>{stock.author}</a>
+        {' · '}<a href={stock.licenseUrl} onClick={e => open(e, stock.licenseUrl)}>{stock.license}</a>
+      </div>}
       {editable && type && <div className="ac-photo-btns">
-        <button className="btn small" onClick={() => input.current.click()}>{photo ? 'Changer la photo' : 'Ajouter une photo'}</button>
-        {photo && <button className="btn ghost small" style={{ background: '#fff' }} onClick={drop}>Retirer</button>}
+        <button className="btn small" onClick={() => input.current.click()}>{own ? 'Changer la photo' : stock ? 'Remplacer la photo' : 'Ajouter une photo'}</button>
+        {own && <button className="btn ghost small" style={{ background: '#fff' }} onClick={drop}>Retirer</button>}
         <input ref={input} type="file" accept="image/*" hidden onChange={pick} />
       </div>}
     </div>

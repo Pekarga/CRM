@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../App.jsx';
+import { SearchSelect } from '../components/SearchSelect.jsx';
 import { api } from '../lib/api.js';
 import { formatDate } from '../lib/domain.js';
 import { Stars } from './Operators.jsx';
@@ -77,7 +78,7 @@ export default function Fbos() {
       ]} />
       <div className="bar">
         <input className="search" placeholder="Ville, code OACI, réseau…" value={q} onChange={e => setQ(e.target.value)} />
-        <select className="search" style={{ width: 180 }} value={country} onChange={e => setCountry(e.target.value)} aria-label="Pays"><option value="">Tous les pays</option>{countries.map(c => <option key={c}>{c}</option>)}</select>
+        <SearchSelect compact width={180} label="Pays" all="Tous les pays" value={country} onChange={setCountry} options={countries.map(c => ({ value: c, label: c }))} />
         <span className="spacer" />
         <button className="btn" onClick={() => setForm({ myRating: 0, sources: [] })}>+ Nouveau FBO</button>
       </div>

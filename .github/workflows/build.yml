@@ -73,7 +73,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v$(node -p "require('./package.json').version")"
+          VERSION="$(node -p "require('./package.json').version")"
+          TAG="v$VERSION"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "La version $TAG est déjà publiée."
             exit 0
@@ -82,8 +83,11 @@ jobs:
           # names so download links shared earlier keep pointing at the latest version.
           cp installers/OneSkyCRM-Setup.exe installers/AeroDesk-Setup.exe
           cp installers/OneSkyCRM.dmg installers/AeroDesk.dmg
+          # Same installers with the version in their name (ABDEL), e.g. OneSkyCRM-Setup-0.11.0.exe.
+          cp installers/OneSkyCRM-Setup.exe "installers/OneSkyCRM-Setup-$VERSION.exe"
+          cp installers/OneSkyCRM.dmg "installers/OneSkyCRM-$VERSION.dmg"
           gh release create "$TAG" installers/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "One Sky CRM $TAG" \
-            --notes "Téléchargez OneSkyCRM-Setup.exe pour Windows ou OneSkyCRM.dmg pour macOS (Mac Intel et Apple Silicon). Application non signée : voir le README pour le premier lancement."
+            --notes "Version $VERSION. Téléchargez OneSkyCRM-Setup-$VERSION.exe (ou OneSkyCRM-Setup.exe) pour Windows, OneSkyCRM-$VERSION.dmg (ou OneSkyCRM.dmg) pour macOS (Mac Intel et Apple Silicon). Application non signée : voir le README pour le premier lancement."

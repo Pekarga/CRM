@@ -6,9 +6,12 @@ import { matchAircraft, suggestAirports, airportLabel, RANGE_MARGIN, filterResul
 import { EMPTY_REQUEST, validateRequest, buildRequest, findClient, legLines, legFrom, allLegs } from '../lib/request.js';
 import { ModelCard } from './Fleet.jsx';
 import { QuoteEditor } from '../components/Quote.jsx';
+import { SearchSelect } from '../components/SearchSelect.jsx';
 
 const km = n => n.toLocaleString('fr-FR');
 const NM = 1.852;
+const RANGE_LABEL = k => `Au moins ${km(k)} km`;
+const REPO_LABEL = k => `À moins de ${km(k)} km du départ`;
 
 const Req = () => <span className="req" aria-hidden="true">*</span>;
 
@@ -167,20 +170,14 @@ export default function QuoteSearch() {
         <p className="sub" style={{ margin: '0 0 12px' }}>{all.length} appareil(s) pour {pax || '?'} passager(s){f.wifi || f.lav ? ', selon vos critères' : ''}, dont {nonStop} sans escale (rayon d'action supérieur à la distance + {Math.round((RANGE_MARGIN - 1) * 100)} % de marge). Classés par vol sans escale, puis par distance entre la base de l'opérateur et le départ.
           {f.catering ? ' Le catering se commande auprès de l’opérateur : à confirmer dans la demande de cotation.' : ''}</p>
         {all.length > 0 && <div className="flt" role="group" aria-label="Filtrer les appareils">
-          <label className="rf-field"><span>Pays de l'opérateur</span>
-            <select value={flt.country} onChange={e => setFilter('country', e.target.value)}><option value="">Tous les pays</option>{choices.countries.map(c => <option key={c.value} value={c.value}>{c.label} ({c.n})</option>)}</select></label>
-          <label className="rf-field"><span>Compagnie</span>
-            <select value={flt.operatorId} onChange={e => setFilter('operatorId', e.target.value)}><option value="">Toutes les compagnies</option>{choices.operators.filter(o => !flt.country || all.some(r => r.op.id === o.value && r.op.country === flt.country)).map(o => <option key={o.value} value={o.value}>{o.label} ({o.n})</option>)}</select></label>
-          <label className="rf-field"><span>Rayon d'action</span>
-            <select value={flt.range} onChange={e => setFilter('range', e.target.value)}>
-              <option value="">Tous</option><option value="nonstop">Sans escale pour ce vol</option>
-              {[2000, 4000, 6000, 8000, 10000].map(k => <option key={k} value={k}>Au moins {km(k)} km</option>)}
-            </select></label>
-          <label className="rf-field"><span>Positionnement</span>
-            <select value={flt.reposition} onChange={e => setFilter('reposition', e.target.value)}>
-              <option value="">Peu importe</option><option value="50">Déjà sur place (moins de 50 km)</option>
-              {[500, 1000, 2000, 3000].map(k => <option key={k} value={k}>À moins de {km(k)} km du départ</option>)}
-            </select></label>
+          <SearchSelect label="Pays de l'opérateur" all="Tous les pays" value={flt.country} onChange={v => setFilter('country', v)}
+            options={choices.countries.map(c => ({ value: c.value, label: `${c.label} (${c.n})` }))} />
+          <SearchSelect label="Compagnie" all="Toutes les compagnies" value={flt.operatorId} onChange={v => setFilter('operatorId', v)}
+            options={choices.operators.filter(o => !flt.country || all.some(r => r.op.id === o.value && r.op.country === flt.country)).map(o => ({ value: o.value, label: `${o.label} (${o.n})` }))} />
+          <SearchSelect label="Rayon d'action" all="Tous" value={flt.range} onChange={v => setFilter('range', v)} custom={RANGE_LABEL} placeholder="Ex. 5000 (km minimum)"
+            options={[{ value: 'nonstop', label: 'Sans escale pour ce vol' }, ...[2000, 4000, 6000, 8000, 10000].map(k => ({ value: String(k), label: RANGE_LABEL(k) }))]} />
+          <SearchSelect label="Positionnement" all="Peu importe" value={flt.reposition} onChange={v => setFilter('reposition', v)} custom={REPO_LABEL} placeholder="Ex. 800 (km maximum)"
+            options={[{ value: '50', label: 'Déjà sur place (moins de 50 km)' }, ...[500, 1000, 2000, 3000].map(k => ({ value: String(k), label: REPO_LABEL(k) }))]} />
           {filtered && <button type="button" className="btn ghost small flt-reset" onClick={() => { setFlt(NO_FILTERS); setShown(12); }}>Effacer les filtres</button>}
         </div>}
         {filtered && <p className="sub" style={{ margin: '0 0 12px' }}><b>{results.length}</b> appareil(s) sur {all.length} avec ces filtres.</p>}

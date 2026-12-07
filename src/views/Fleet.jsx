@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../App.jsx';
+import { SearchSelect } from '../components/SearchSelect.jsx';
 import { api } from '../lib/api.js';
 import { AIRCRAFT_TYPES, TYPE_BY_KEY, rangeKm, NM_TO_KM, CABIN, CABIN_SOURCE, FT_TO_M, standUp, AMENITIES, AMENITY_SOURCE } from '../lib/aircraft-types.js';
 import { AIRCRAFT_CATEGORIES } from '../lib/operators-seed.js';
@@ -138,8 +139,8 @@ export default function Fleet() {
       ]} />
       <div className="bar">
         <input className="search" placeholder="Opérateur, appareil, immatriculation…" value={q} onChange={e => setQ(e.target.value)} />
-        <select className="search" style={{ width: 170 }} value={country} onChange={e => setCountry(e.target.value)} aria-label="Pays"><option value="">Tous les pays</option>{countries.map(c => <option key={c}>{c}</option>)}</select>
-        <select className="search" style={{ width: 190 }} value={cat} onChange={e => setCat(e.target.value)} aria-label="Catégorie"><option value="">Toutes les catégories</option>{AIRCRAFT_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
+        <SearchSelect compact width={170} label="Pays" all="Tous les pays" value={country} onChange={setCountry} options={countries.map(c => ({ value: c, label: c }))} />
+        <SearchSelect compact width={190} label="Catégorie" all="Toutes les catégories" value={cat} onChange={setCat} options={AIRCRAFT_CATEGORIES.map(c => ({ value: c, label: c }))} />
         <label className="sub" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>Distance du vol
           <input className="search" style={{ width: 110 }} type="number" min="0" step="100" placeholder="km" value={dist} onChange={e => setDist(e.target.value)} aria-label="Distance du vol en km" /></label>
         <span className="spacer" />

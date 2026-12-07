@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../App.jsx';
+import { SearchSelect } from '../components/SearchSelect.jsx';
 import { api } from '../lib/api.js';
 import { formatDate } from '../lib/domain.js';
 import { AIRCRAFT_CATEGORIES, MARKET_RATES } from '../lib/operators-seed.js';
@@ -121,9 +122,9 @@ export default function Operators() {
       ]} />
       <div className="bar">
         <input className="search" placeholder="Nom, ville, appareil, particularité…" value={q} onChange={e => setQ(e.target.value)} />
-        <select className="search" style={{ width: 170 }} value={country} onChange={e => setCountry(e.target.value)} aria-label="Pays"><option value="">Tous les pays</option>{countries.map(c => <option key={c}>{c}</option>)}</select>
-        <select className="search" style={{ width: 200 }} value={cat} onChange={e => setCat(e.target.value)} aria-label="Catégorie"><option value="">Toutes les catégories</option>{AIRCRAFT_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
-        <select className="search" style={{ width: 170 }} value={sort} onChange={e => setSort(e.target.value)} aria-label="Tri"><option value="rating">Tri : votre note</option><option value="name">Tri : nom</option><option value="country">Tri : pays</option></select>
+        <SearchSelect compact width={170} label="Pays" all="Tous les pays" value={country} onChange={setCountry} options={countries.map(c => ({ value: c, label: c }))} />
+        <SearchSelect compact width={200} label="Catégorie" all="Toutes les catégories" value={cat} onChange={setCat} options={AIRCRAFT_CATEGORIES.map(c => ({ value: c, label: c }))} />
+        <SearchSelect compact width={170} label="Tri" value={sort} onChange={setSort} options={[{ value: 'rating', label: 'Tri : votre note' }, { value: 'name', label: 'Tri : nom' }, { value: 'country', label: 'Tri : pays' }]} />
         <span className="spacer" />
         <button className="btn" onClick={() => setForm({ categories: [], myRating: 0, sources: [] })}>+ Nouvel opérateur</button>
       </div>

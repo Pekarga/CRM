@@ -82,7 +82,14 @@ export const AIRCRAFT_TYPES = [
   t('caravan', 'Cessna 208B Grand Caravan', 'Turbopropulseur', null, 12, null, null, '', ['caravan', '208b']),
   t('merlin', 'Fairchild Merlin (SA226)', 'Turbopropulseur', null, null, null, null, '', ['merlin', 'sa226']),
   t('do328', 'Dornier 328', 'Turbopropulseur', null, 30, null, null, '', ['do328', 'dornier 328']),
-  t('erj145', 'Embraer ERJ-135 / 145', 'Gros porteur', null, 37, null, null, '', ['erj-145', 'erj-135', 'embraer 145'])
+  t('erj145', 'Embraer ERJ-135 / 145', 'Gros porteur', null, 37, null, null, '', ['erj-145', 'erj-135', 'embraer 145']),
+  t('b1900d', 'Beechcraft 1900 / 1900D', 'Turbopropulseur', 1279, 12, 280,
+    { label: `${BJT} Beech 1900D`, url: 'https://www.bjtonline.com/node/11396' }, ALL_SEATS, ['1900d', 'beech 1900', 'beechcraft 1900']),
+  t('atr72', 'ATR 72-500 / 72-600', 'Turbopropulseur', 758, 72, null,
+    { label: 'ATR, fiche ATR 72-600', url: 'https://www.atr-aircraft.com/wp-content/uploads/2020/07/Factsheets_-_ATR_72-600.pdf' }, 'avec le maximum de passagers (ATR 72-600)', ['atr 72', 'atr72', 'atr 72-600', 'atr 72-500']),
+  t('e190', 'Embraer 190 (E190)', 'Gros porteur', 2400, 100, null,
+    { label: 'Embraer, fiche technique E190', url: 'https://www.embraercommercialaviation.com/wp-content/uploads/2017/02/Embraer_spec_190_web.pdf' }, 'version LR, tous sièges occupés, croisière longue portée, réserves usuelles', ['e190', 'embraer 190', 'erj-190', 'erj 190']),
+  t('bbj', 'Boeing Business Jet (BBJ1, 737-700)', 'Long-courrier', 6141, null, null, PJCC, FULL + ' ; BBJ2 : 5 644 NM, BBJ3 : 4 790 NM', ['bbj', 'bbj1', 'boeing business jet', '737-700'])
 ];
 
 export const TYPE_BY_KEY = Object.fromEntries(AIRCRAFT_TYPES.map(x => [x.key, x]));

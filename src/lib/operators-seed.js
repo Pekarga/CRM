@@ -1,4 +1,5 @@
 import { AFRICA_SEED } from './operators-africa.js';
+import { EUROPE_SEED } from './operators-europe.js';
 import { WORLD_SEED } from './operators-world.js';
 
 // Starting directory of real business aviation operators, built from public sources (December 2026).
@@ -94,7 +95,7 @@ const FRANCE_AND_PARTNERS = [
   })
 ];
 
-export const OPERATOR_SEED = [...FRANCE_AND_PARTNERS, ...AFRICA_SEED, ...WORLD_SEED];
+export const OPERATOR_SEED = [...FRANCE_AND_PARTNERS, ...AFRICA_SEED, ...WORLD_SEED, ...EUROPE_SEED];
 
 // Market price ranges per hour, whole aircraft, from a broker's public guide. Not an operator's tariff.
 export const MARKET_RATES = {

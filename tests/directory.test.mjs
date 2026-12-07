@@ -69,3 +69,10 @@ test('cabine et équipements : clés connues, chiffres plausibles', async () => 
   }
   for (const t of AIRCRAFT_TYPES) if (t.category !== 'Turbopropulseur') assert.ok(AMENITIES[t.category], t.category);
 });
+
+test('le Burkina Faso a ses compagnies, dont Kangala Air Express', () => {
+  const bf = OPERATOR_SEED.filter(o => o.country === 'Burkina Faso').map(o => o.name);
+  for (const n of ['Kangala Air Express', 'Air Burkina', 'Liz Aviation']) assert.ok(bf.includes(n), n);
+  assert.equal(matchType('Boeing BBJ')?.key, 'bbj');
+  assert.equal(matchType('ATR 72-600')?.key, 'atr72');
+});

@@ -2,7 +2,7 @@ import { OPERATOR_SEED } from './operators-seed.js';
 import { FBO_SEED } from './fbo-seed.js';
 
 // Bump when the starting directory gains operators, contacts or fleets.
-export const DIRECTORY_VERSION = 2;
+export const DIRECTORY_VERSION = 3;
 
 const FILLABLE = ['country', 'city', 'airports', 'aocCountry', 'aocNumber', 'fleet', 'specialties', 'regions', 'phone', 'email', 'website', 'notes'];
 const norm = s => String(s || '').trim().toLowerCase();

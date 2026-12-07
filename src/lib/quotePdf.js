@@ -1,7 +1,18 @@
-import { formatMoney, formatDate, quoteTotal, addDays } from './domain.js';
+import { formatMoney, formatDate, quoteTotal, quoteVisas, quoteOptions, addDays } from './domain.js';
 import { LOGO_DATA_URL } from '../assets/logo-data.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Lines shown to the client: the commission is folded into the first line (never shown on its
+// own), then one line per visa and per option, so the lines add up to the total.
+export function printedLines(q) {
+  const lines = (q.lines || []).filter(l => l.label || Number(l.amount)).map(l => ({ label: l.label, amount: Number(l.amount) || 0 }));
+  const com = Number(q.commission) || 0;
+  if (com) { if (lines.length) lines[0] = { ...lines[0], amount: lines[0].amount + com }; else lines.push({ label: 'Vol', amount: com }); }
+  for (const v of quoteVisas(q)) if (v.country || Number(v.cost)) lines.push({ label: `Assistance visa – ${v.country || ''}`, amount: Number(v.cost) || 0 });
+  for (const o of quoteOptions(q)) if (o.label || Number(o.cost)) lines.push({ label: o.label || 'Option', amount: Number(o.cost) || 0 });
+  return lines;
+}
 
 // Self-contained A4 page; the main process turns it into a PDF.
 export function quoteHtml(q, { client, company }) {
@@ -29,7 +40,7 @@ export function quoteHtml(q, { client, company }) {
    <div><span>Appareil · passagers</span>${esc(q.aircraftLabel)}${q.passengers ? ` · ${esc(q.passengers)} pax` : ''}</div>
   </div>
   <table><thead><tr><th>Désignation</th><th class="n">Montant</th></tr></thead><tbody>
-  ${(q.lines || []).map(l => `<tr><td>${esc(l.label)}</td><td class="n">${m(l.amount)}</td></tr>`).join('')}
+  ${printedLines(q).map(l => `<tr><td>${esc(l.label)}</td><td class="n">${m(l.amount)}</td></tr>`).join('')}
   <tr class="tot"><td>Total (${esc(q.currency)})</td><td class="n">${m(quoteTotal(q))}</td></tr></tbody></table>
   <div class="foot">${esc(q.notes || '')}${q.notes ? '\n\n' : ''}${esc(company.footer)}</div>
   <div class="sign"><div>Bon pour accord, date et signature du client</div><div>Pour ${esc(company.name)}</div></div>

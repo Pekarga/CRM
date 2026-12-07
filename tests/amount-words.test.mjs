@@ -38,14 +38,24 @@ test('cotation validée : référence, date, aéroports, services et chiffre d�
   assert.equal(v.dateUpper('2026-12-03'), '03 DÉC 2026');
   assert.equal(v.quoteRef({ date: '2026-12-03' }, [{ id: 'a', date: '2026-12-03', ref: 'OSMW/2026-12-03-01' }]), 'OSMW/2026-12-03-02');
   assert.equal(v.airportCell('Dakar (GOBD)').main, 'DAKAR (GOBD)');
-  const q = { lines: [{ amount: 100000 }], commission: 4000, visa: { on: true, fr: 'Bénin uniquement', en: 'Benin only', amount: 1000 }, services: [{ fr: 'Handling', en: 'Handling' }] };
+  const q = { lines: [{ amount: 100000 }], commission: 4000, visas: [{ country: 'Bénin', cost: 1000 }], options: [{ label: 'Catering', cost: 0 }], services: [{ fr: 'Handling', en: 'Handling' }] };
   assert.equal(quoteTotal(q), 105000);
   assert.equal(quoteRevenue(q), 5000);
-  assert.equal(v.quoteServices(q)[0].fr, 'Assistance visa – Bénin uniquement');
+  assert.equal(v.quoteServices(q)[0].fr, 'Assistance visa – Bénin');
   const html = v.validatedQuoteHtml({ ...q, date: '2026-12-03', currency: 'USD', legs: [{ date: '2026-12-11', from: 'GOBD', to: 'DFFD', pax: 1 }] }, { client: { name: 'Test' }, company: { name: 'One Sky' } });
   assert.match(html, /USD 105,000\.00/);
   assert.match(html, /cent cinq mille dollars US/);
   assert.match(html, /CONTRAT D’AFFRÈTEMENT/);
   assert.match(html, /MARCHANDISES DANGEREUSES/);
   assert.match(html, /Cocody Rivera Palmeraie/);
+});
+
+test('devis client : commission fondue dans la 1re ligne, visas et options listés', async () => {
+  const { printedLines } = await import('../src/lib/quotePdf.js');
+  const { quoteTotal } = await import('../src/lib/domain.js');
+  const q = { lines: [{ label: 'Vol', amount: 1000 }, { label: 'Taxes', amount: 100 }], commission: 50, visas: [{ country: 'Bénin', cost: 30 }, { country: 'Togo', cost: 20 }], options: [{ label: 'Catering', cost: 70 }] };
+  const l = printedLines(q);
+  assert.deepEqual(l.map(x => x.amount), [1050, 100, 30, 20, 70]);
+  assert.equal(l.reduce((s, x) => s + x.amount, 0), quoteTotal(q));
+  assert.equal(l[2].label, 'Assistance visa – Bénin');
 });

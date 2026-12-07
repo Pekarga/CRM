@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useApp } from '../App.jsx';
 import { api } from '../lib/api.js';
-import { CURRENCIES, DEFAULT_QUOTE_LINES, quoteTotal, today, formatMoney } from '../lib/domain.js';
+import { CURRENCIES, DEFAULT_QUOTE_LINES, quoteTotal, quoteLinesTotal, quoteRevenue, quoteVisas, quoteOptions, today, formatMoney } from '../lib/domain.js';
+import { countries, countryEn } from '../lib/countries.js';
 import { quoteHtml } from '../lib/quotePdf.js';
 import { validatedQuoteHtml, pdfDecor, quoteRef, withModelCompany } from '../lib/quoteValidatedPdf.js';
 import { Modal, ConfirmButton } from './ui.jsx';
@@ -66,7 +67,7 @@ export function QuoteEditor({ initial, onClose }) {
         <label>Date du devis<input type="date" value={q.date || ''} onChange={e => set('date', e.target.value)} /></label>
         <label>Validité (jours)<input type="number" value={q.validityDays || ''} onChange={e => set('validityDays', e.target.value)} /></label>
         <label>Statut<select value={q.status} onChange={e => set('status', e.target.value)}>{[...new Set([...QUOTE_STATUS, q.status].filter(Boolean))].map(s => <option key={s} value={s}>{STATUS_LABEL[s] || s}</option>)}</select></label>
-        <label className="full">Lignes du devis
+        <label className="full">Prix du vol (lignes du devis)
           <table className="lines"><tbody>
             {q.lines.map((l, i) => (
               <tr key={i}>
@@ -75,9 +76,10 @@ export function QuoteEditor({ initial, onClose }) {
                 <td style={{ width: 36 }}><button type="button" className="x" aria-label="Retirer la ligne" onClick={() => setQ(o => ({ ...o, lines: o.lines.filter((_, j) => j !== i) }))}>–</button></td>
               </tr>
             ))}
-            <tr><td><button type="button" className="btn ghost small" onClick={() => setQ(o => ({ ...o, lines: [...o.lines, { label: '', amount: '' }] }))}>+ Ajouter une ligne</button></td><td className="n"><b>{formatMoney(quoteTotal(q), q.currency, { compact: false })}</b></td><td /></tr>
+            <tr><td><button type="button" className="btn ghost small" onClick={() => setQ(o => ({ ...o, lines: [...o.lines, { label: '', amount: '' }] }))}>+ Ajouter une ligne</button></td><td className="n"><b>{formatMoney(quoteLinesTotal(q), q.currency, { compact: false })}</b></td><td /></tr>
           </tbody></table>
         </label>
+        <CotationFields q={q} set={set} />
         {isValidated(q) && <ValidatedFields q={q} set={set} />}
         <label className="full">Remarques (imprimées sur le devis)<textarea value={q.notes || ''} onChange={e => set('notes', e.target.value)} /></label>
       </div>
@@ -108,10 +110,8 @@ const DEFAULT_SERVICES = [{ fr: 'Handling, taxes et FBO', en: 'Handling, taxes &
 function ValidatedFields({ q, set }) {
   const legs = q.legs?.length ? q.legs : defaultLegs(q);
   const services = q.services || DEFAULT_SERVICES;
-  const visa = q.visa || { on: false, fr: '', en: '', amount: '' };
   const setLeg = (i, k, v) => set('legs', legs.map((l, j) => j === i ? { ...l, [k]: v } : l));
   const setSvc = (i, k, v) => set('services', services.map((x, j) => j === i ? { ...x, [k]: v } : x));
-  const setVisa = (k, v) => set('visa', { ...visa, [k]: v });
   return (
     <div className="full vq">
       <h3>Cotation validée (PDF FR-EN)</h3>
@@ -134,18 +134,6 @@ function ValidatedFields({ q, set }) {
         ))}
         <tr><td colSpan={5}><button type="button" className="btn ghost small" onClick={() => { const last = legs[legs.length - 1] || {}; set('legs', [...legs, { date: '', from: last.to || '', to: '', pax: last.pax ?? '' }]); }}>+ Ajouter une étape</button></td></tr>
       </tbody></table>
-      <b className="vq-t">Options</b>
-      <div className="vq-opt">
-        <label className="vq-check"><input type="checkbox" checked={!!visa.on} onChange={e => setVisa('on', e.target.checked)} /> Assistance VISA</label>
-        {visa.on && <>
-          <label>Précision (FR)<input value={visa.fr || ''} onChange={e => setVisa('fr', e.target.value)} placeholder="ex. Bénin uniquement" /></label>
-          <label>Précision (EN)<input value={visa.en || ''} onChange={e => setVisa('en', e.target.value)} placeholder="ex. Benin only" /></label>
-          <label>Montant ajouté au prix<input type="number" step="any" value={visa.amount ?? ''} onChange={e => setVisa('amount', e.target.value)} placeholder="0 si offert" /></label>
-        </>}
-      </div>
-      <div className="vq-opt">
-        <label>Commission ({q.currency}), incluse dans le prix tout compris, non détaillée sur le PDF<input type="number" step="any" value={q.commission ?? ''} onChange={e => set('commission', e.target.value)} placeholder="0" /></label>
-      </div>
       <b className="vq-t">Services inclus</b>
       <table className="lines"><tbody>
         {services.map((x, i) => (
@@ -157,7 +145,58 @@ function ValidatedFields({ q, set }) {
         ))}
         <tr><td colSpan={3}><button type="button" className="btn ghost small" onClick={() => set('services', [...services, { fr: '', en: '' }])}>+ Ajouter un service</button></td></tr>
       </tbody></table>
-      <p className="sub" style={{ margin: '4px 0 0' }}>Prix tout compris imprimé : lignes du devis{visa.on ? ' + visa' : ''} + commission = <b>{formatMoney(quoteTotal(q), q.currency, { compact: false })}</b>. Le PDF ajoute le contrat d'affrètement et la page marchandises dangereuses.</p>
+      <p className="sub" style={{ margin: '4px 0 0' }}>Le PDF imprime le prix tout compris, les visas et options comme services inclus, puis le contrat d'affrètement et la page marchandises dangereuses.</p>
+    </div>
+  );
+}
+
+// « Cotation » part of a quote (ABDEL): one visa line per country with its cost, paid options with
+// their cost, and the broker's commission. All of it goes into the all-in price; only the
+// commission and the visas are booked as revenue.
+function CotationFields({ q, set }) {
+  const visas = quoteVisas(q), options = quoteOptions(q);
+  const m = v => formatMoney(v, q.currency, { compact: false });
+  const setRow = (key, list, i, k, v) => set(key, list.map((x, j) => j === i ? { ...x, [k]: v } : x));
+  const sum = list => list.reduce((t, x) => t + (Number(x.cost) || 0), 0);
+  return (
+    <div className="full vq">
+      <h3>Cotation</h3>
+      <b className="vq-t">VISA (un par pays)</b>
+      <datalist id="countries-fr">{countries().map(c => <option key={c.code} value={c.fr} />)}</datalist>
+      <table className="lines"><tbody>
+        {visas.map((x, i) => (
+          <tr key={i}>
+            <td><input list="countries-fr" value={x.country || ''} onChange={e => setRow('visas', visas, i, 'country', e.target.value)} placeholder="Pays (ex. Bénin)" aria-label={`Pays du visa ${i + 1}`} /></td>
+            <td><input value={x.en ?? ''} onChange={e => setRow('visas', visas, i, 'en', e.target.value)} placeholder={countryEn(x.country) || 'Country (EN)'} aria-label={`Pays en anglais, visa ${i + 1}`} /></td>
+            <td style={{ width: 150 }}><input type="number" step="any" value={x.cost ?? ''} onChange={e => setRow('visas', visas, i, 'cost', e.target.value)} placeholder="Coût" aria-label={`Coût du visa ${i + 1}`} style={{ textAlign: 'right' }} /></td>
+            <td style={{ width: 36 }}><button type="button" className="x" aria-label="Retirer le visa" onClick={() => set('visas', visas.filter((_, j) => j !== i))}>–</button></td>
+          </tr>
+        ))}
+        <tr><td colSpan={2}><button type="button" className="btn ghost small" onClick={() => set('visas', [...visas, { country: '', en: '', cost: '' }])}>+ Ajouter un visa</button></td><td className="n"><b>{m(sum(visas))}</b></td><td /></tr>
+      </tbody></table>
+      <b className="vq-t">Options</b>
+      <table className="lines"><tbody>
+        {options.map((x, i) => (
+          <tr key={i}>
+            <td><input value={x.label || ''} onChange={e => setRow('options', options, i, 'label', e.target.value)} placeholder="Option (ex. Catering premium)" aria-label={`Option ${i + 1}`} /></td>
+            <td><input value={x.en || ''} onChange={e => setRow('options', options, i, 'en', e.target.value)} placeholder="Option (EN)" aria-label={`Option ${i + 1} en anglais`} /></td>
+            <td style={{ width: 150 }}><input type="number" step="any" value={x.cost ?? ''} onChange={e => setRow('options', options, i, 'cost', e.target.value)} placeholder="Coût" aria-label={`Coût de l'option ${i + 1}`} style={{ textAlign: 'right' }} /></td>
+            <td style={{ width: 36 }}><button type="button" className="x" aria-label="Retirer l'option" onClick={() => set('options', options.filter((_, j) => j !== i))}>–</button></td>
+          </tr>
+        ))}
+        <tr><td colSpan={2}><button type="button" className="btn ghost small" onClick={() => set('options', [...options, { label: '', en: '', cost: '' }])}>+ Ajouter une option</button></td><td className="n"><b>{m(sum(options))}</b></td><td /></tr>
+      </tbody></table>
+      <div className="vq-opt">
+        <label>Commission ({q.currency}), incluse dans le prix, non détaillée pour le client<input type="number" step="any" value={q.commission ?? ''} onChange={e => set('commission', e.target.value)} placeholder="0" /></label>
+      </div>
+      <table className="cot-sum"><tbody>
+        <tr><td>Prix du vol</td><td className="n">{m(quoteLinesTotal(q))}</td></tr>
+        <tr><td>VISA ({visas.length})</td><td className="n">{m(sum(visas))}</td></tr>
+        <tr><td>Options ({options.length})</td><td className="n">{m(sum(options))}</td></tr>
+        <tr><td>Commission</td><td className="n">{m(Number(q.commission) || 0)}</td></tr>
+        <tr className="tot"><td>Prix tout compris</td><td className="n">{m(quoteTotal(q))}</td></tr>
+        <tr className="rev"><td>Comptabilisé (commission + VISA)</td><td className="n">{m(quoteRevenue(q))}</td></tr>
+      </tbody></table>
     </div>
   );
 }

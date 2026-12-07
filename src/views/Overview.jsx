@@ -23,7 +23,7 @@ export default function Overview() {
   const byAct = Object.keys(ACTIVITIES).filter(a => enabled.includes(a)).map(a => [a, open.filter(d => d.activity === a)]);
   const maxN = Math.max(1, ...byAct.map(x => x[1].length));
   const alerts = crewAlerts(data.crew, data.flights);
-  const toChase = data.quotes.filter(q => q.status === 'Envoyé');
+  const toChase = data.quotes.filter(q => q.status === 'Devis' || q.status === 'Envoyé');
 
   return (
     <>
@@ -46,7 +46,7 @@ export default function Overview() {
         <section className="panel"><h2>À traiter</h2>
           <ul className="list">
             {late.map(i => <li key={i.id} className="click" tabIndex={0} onClick={() => setTab('finance')}><span className="when crit">{i.number.slice(-4)}</span><div>{byId('clients', i.clientId)?.name}<div className="sub">facture échue le {formatDate(i.dueDate)}</div></div><b>{money(i.amount, i.currency)}</b></li>)}
-            {toChase.map(q => <li key={q.id} className="click" tabIndex={0} onClick={() => setTab('finance')}><span className="when">Devis</span><div>{q.route}<div className="sub">{byId('clients', q.clientId)?.name} · à relancer</div></div><span className="sub">{q.number}</span></li>)}
+            {toChase.map(q => <li key={q.id} className="click" tabIndex={0} onClick={() => setTab('finance')}><span className="when">Devis</span><div>{q.route}<div className="sub">{byId('clients', q.clientId)?.name} · devis client à valider</div></div><span className="sub">{q.number}</span></li>)}
             {alerts.map((a, i) => <li key={'a' + i} className="click" tabIndex={0} onClick={() => setTab('crew')}><span className={'when ' + (a.level === 'critical' ? 'crit' : 'warn')}>{a.date ? formatDate(a.date) : 'Heures'}</span><div>{a.name}<div className="sub">{a.label}</div></div><span /></li>)}
           </ul>
           {late.length + toChase.length + alerts.length === 0 && <p className="sub">Rien en attente.</p>}

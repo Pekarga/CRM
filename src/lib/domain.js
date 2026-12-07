@@ -105,8 +105,16 @@ export function flightConflicts(flight, flights) {
   return { crew, aircraft: !!aircraft };
 }
 
+// All-in price: the quote lines, plus the visa assistance and the broker's commission when set.
 export function quoteTotal(q) {
-  return (q.lines || []).reduce((s, l) => s + (Number(l.amount) || 0), 0);
+  const lines = (q.lines || []).reduce((s, l) => s + (Number(l.amount) || 0), 0);
+  return lines + (q.visa?.on ? Number(q.visa.amount) || 0 : 0) + (Number(q.commission) || 0);
+}
+
+// What the broker books as revenue (ABDEL, 0.10.0): only the commission and the visa assistance.
+// The rest of the price goes to the operator.
+export function quoteRevenue(q) {
+  return (q.visa?.on ? Number(q.visa.amount) || 0 : 0) + (Number(q.commission) || 0);
 }
 
 export const DEFAULT_QUOTE_LINES = [

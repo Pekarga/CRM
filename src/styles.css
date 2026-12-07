@@ -154,6 +154,15 @@ tr.click:focus-visible{outline:none}tr.click:focus-visible td:first-child{box-sh
 .rf-leg{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px 14px;align-items:start;padding-top:10px;border-top:1px dashed var(--line)}
 .rf-leg-x{margin-top:27px}
 .rf-leg-add{grid-column:1/-1}
+/* Devis validé : cotation FR-EN */
+.vq{grid-column:1/-1;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#fafafa;display:flex;flex-direction:column;gap:8px}
+.vq h3{margin:0;font-size:14px;color:var(--s1)}
+.vq-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.vq label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mute)}
+.vq-t{font-size:13px;margin-top:4px}
+.vq-opt{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}.vq-opt>label{flex:1;min-width:160px}
+.vq label.vq-check{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-weight:600;flex:0 0 auto;padding-bottom:9px}
+.vq .lines input{width:100%}
 /* Filtres des appareils disponibles */
 .flt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px 12px;align-items:end;padding:14px;margin:0 0 12px;border:1px solid var(--line);border-radius:14px;background:#fafafa}
 .flt select{border:1px solid #d9d9de;background:#fff;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;font-weight:400;color:var(--ink);width:100%}

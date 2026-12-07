@@ -88,7 +88,7 @@ export default function App() {
   const View = TABS.find(t => t[0] === tab)[2];
 
   const badges = {
-    finance: data.quotes.filter(q => q.status === 'Envoyé').length,
+    finance: data.quotes.filter(q => q.status === 'Devis' || q.status === 'Envoyé').length,
     crew: crewAlerts(data.crew, data.flights).length
   };
   const NavItem = ([k, label, , icon]) => (

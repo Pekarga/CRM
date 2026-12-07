@@ -96,3 +96,28 @@ export function matchAircraft(data, { from, to, pax = 0, wifi = false, lav = fal
   out.sort((x, y) => rank(x) - rank(y) || (x.reposition ?? 1e9) - (y.reposition ?? 1e9) || (x.range ?? 1e9) - (y.range ?? 1e9));
   return { dep, arr, dist, results: out };
 }
+
+// Filters on the "Appareils disponibles" list. country: operator country; operatorId; range: ''
+// (all), 'nonstop' or a minimum range in km; reposition: maximum km from the operator's base to
+// the departure airport (unknown bases are left out once a maximum is set).
+export const NO_FILTERS = { country: '', operatorId: '', range: '', reposition: '' };
+
+export function filterResults(results, f = NO_FILTERS) {
+  const minRange = Number(f.range) || 0, maxRepo = f.reposition === '' || f.reposition == null ? null : Number(f.reposition);
+  return results.filter(r =>
+    (!f.country || (r.op.country || '') === f.country)
+    && (!f.operatorId || r.op.id === f.operatorId)
+    && (f.range !== 'nonstop' || r.nonStop === true)
+    && (!minRange || (r.range != null && r.range >= minRange))
+    && (maxRepo == null || (r.reposition != null && r.reposition <= maxRepo)));
+}
+
+// Choices for the filter lists, from the matching aircraft, with how many each one has.
+export function filterChoices(results) {
+  const count = (key, label) => {
+    const m = new Map();
+    for (const r of results) { const k = key(r); if (!k) continue; const e = m.get(k) || { value: k, label: label(r), n: 0 }; e.n++; m.set(k, e); }
+    return [...m.values()].sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+  };
+  return { countries: count(r => r.op.country, r => r.op.country), operators: count(r => r.op.id, r => r.op.name) };
+}

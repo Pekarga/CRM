@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useApp } from '../App.jsx';
 import { api } from '../lib/api.js';
 import { today, formatDate, DEFAULT_QUOTE_LINES } from '../lib/domain.js';
-import { matchAircraft, suggestAirports, airportLabel, RANGE_MARGIN } from '../lib/search.js';
+import { matchAircraft, suggestAirports, airportLabel, RANGE_MARGIN, filterResults, filterChoices, NO_FILTERS } from '../lib/search.js';
 import { EMPTY_REQUEST, validateRequest, buildRequest, findClient } from '../lib/request.js';
 import { ModelCard } from './Fleet.jsx';
 import { QuoteEditor } from '../components/Quote.jsx';
@@ -36,8 +36,13 @@ export default function QuoteSearch() {
   const set = (k, v) => { setF(o => ({ ...o, [k]: v })); setShown(12); if (errors[k] || (k === 'email' || k === 'phone')) setErrors(e => ({ ...e, [k]: undefined, contact: undefined })); };
   const pax = Number(f.pax) || 0;
   const res = useMemo(() => (f.from && f.to ? matchAircraft(data, { from: f.from, to: f.to, pax, wifi: f.wifi, lav: f.lav }) : null), [data, f.from, f.to, pax, f.wifi, f.lav]);
-  const results = res?.results || [];
-  const nonStop = results.filter(r => r.nonStop === true).length;
+  const all = res?.results || [];
+  const [flt, setFlt] = useState(NO_FILTERS);
+  const setFilter = (k, v) => { setFlt(o => ({ ...o, [k]: v })); setShown(12); };
+  const choices = useMemo(() => filterChoices(all), [all]);
+  const results = useMemo(() => filterResults(all, flt), [all, flt]);
+  const filtered = Object.values(flt).some(Boolean);
+  const nonStop = all.filter(r => r.nonStop === true).length;
   const isReturn = f.trip === 'return';
   const known = f.name || f.email || f.phone ? findClient(data.clients, f) : null;
 
@@ -122,8 +127,26 @@ export default function QuoteSearch() {
       {res?.dist != null && <>
         <h3 className="rf-sec" style={{ marginTop: 22 }}>Appareils disponibles</h3>
         <p style={{ margin: '10px 0' }}><b>{airportLabel(res.dep)}</b> → <b>{airportLabel(res.arr)}</b> : <b>{km(res.dist)} km</b> <span className="sub">({km(Math.round(res.dist / NM))} NM, à vol d'oiseau)</span></p>
-        <p className="sub" style={{ margin: '0 0 12px' }}>{results.length} appareil(s) pour {pax || '?'} passager(s){f.wifi || f.lav ? ', selon vos critères' : ''}, dont {nonStop} sans escale (rayon d'action supérieur à la distance + {Math.round((RANGE_MARGIN - 1) * 100)} % de marge). Classés par vol sans escale, puis par distance entre la base de l'opérateur et le départ.
+        <p className="sub" style={{ margin: '0 0 12px' }}>{all.length} appareil(s) pour {pax || '?'} passager(s){f.wifi || f.lav ? ', selon vos critères' : ''}, dont {nonStop} sans escale (rayon d'action supérieur à la distance + {Math.round((RANGE_MARGIN - 1) * 100)} % de marge). Classés par vol sans escale, puis par distance entre la base de l'opérateur et le départ.
           {f.catering ? ' Le catering se commande auprès de l’opérateur : à confirmer dans la demande de cotation.' : ''}</p>
+        {all.length > 0 && <div className="flt" role="group" aria-label="Filtrer les appareils">
+          <label className="rf-field"><span>Pays de l'opérateur</span>
+            <select value={flt.country} onChange={e => setFilter('country', e.target.value)}><option value="">Tous les pays</option>{choices.countries.map(c => <option key={c.value} value={c.value}>{c.label} ({c.n})</option>)}</select></label>
+          <label className="rf-field"><span>Compagnie</span>
+            <select value={flt.operatorId} onChange={e => setFilter('operatorId', e.target.value)}><option value="">Toutes les compagnies</option>{choices.operators.filter(o => !flt.country || all.some(r => r.op.id === o.value && r.op.country === flt.country)).map(o => <option key={o.value} value={o.value}>{o.label} ({o.n})</option>)}</select></label>
+          <label className="rf-field"><span>Rayon d'action</span>
+            <select value={flt.range} onChange={e => setFilter('range', e.target.value)}>
+              <option value="">Tous</option><option value="nonstop">Sans escale pour ce vol</option>
+              {[2000, 4000, 6000, 8000, 10000].map(k => <option key={k} value={k}>Au moins {km(k)} km</option>)}
+            </select></label>
+          <label className="rf-field"><span>Positionnement</span>
+            <select value={flt.reposition} onChange={e => setFilter('reposition', e.target.value)}>
+              <option value="">Peu importe</option><option value="50">Déjà sur place (moins de 50 km)</option>
+              {[500, 1000, 2000, 3000].map(k => <option key={k} value={k}>À moins de {km(k)} km du départ</option>)}
+            </select></label>
+          {filtered && <button type="button" className="btn ghost small flt-reset" onClick={() => { setFlt(NO_FILTERS); setShown(12); }}>Effacer les filtres</button>}
+        </div>}
+        {filtered && <p className="sub" style={{ margin: '0 0 12px' }}><b>{results.length}</b> appareil(s) sur {all.length} avec ces filtres.</p>}
         <div className="ac-grid">{results.slice(0, shown).map(r => (
           <ModelCard key={r.aircraft.id} a={r.aircraft} need={res.dist} extra={<>
             <div style={{ margin: '2px 0 6px' }}><b>{r.op.name}</b><div className="sub">Base : {r.base ? airportLabel(r.base) : [r.op.city, r.op.country].filter(Boolean).join(', ') || 'inconnue'}{r.reposition != null ? ` · ${km(r.reposition)} km du départ` : ''}</div></div>
@@ -140,7 +163,8 @@ export default function QuoteSearch() {
           </>} />
         ))}</div>
         {results.length > shown && <button className="btn ghost" onClick={() => setShown(n => n + 12)}>Afficher plus ({results.length - shown} restants)</button>}
-        {results.length === 0 && <p className="sub">Aucun appareil de l'annuaire ne correspond. Réduisez les critères ou ajoutez des appareils dans Flotte.</p>}
+        {results.length === 0 && filtered && all.length > 0 && <p className="sub">Aucun appareil avec ces filtres. Élargissez le positionnement ou le rayon, ou effacez les filtres.</p>}
+        {all.length === 0 && <p className="sub">Aucun appareil de l'annuaire ne correspond. Réduisez les critères ou ajoutez des appareils dans Flotte.</p>}
       </>}
       {!res && <p className="sub" style={{ marginTop: 14 }}>Dès que le départ et la destination sont saisis, les appareils d'opérateurs qui conviennent s'affichent ici, avec photo, rayon d'action, Wi-Fi, toilettes et contact.</p>}
       {quote && <QuoteEditor initial={quote} onClose={() => setQuote(null)} />}

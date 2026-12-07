@@ -152,10 +152,59 @@ export const AFRICA_SEED = [
   za('Saphire Blue', 'Nelspruit'),
   za('Skyhorse Aviation', 'Pretoria'),
   za('Sunrise Aviation', 'Nelspruit'),
-  za('Walker Flying Service', 'Upington')
+  za('Walker Flying Service', 'Upington'),
+  // Burkina Faso (vérifié le 7 décembre 2026)
+  op({
+    name: 'Kangala Air Express', country: 'Burkina Faso', city: 'Ouagadougou', airports: 'DFFD Ouagadougou ; BBJ exploité surtout depuis Dubaï',
+    fleet: 'Boeing BBJ1 (737-700), Gulfstream IV, Gulfstream IV-SP, Beech 1900D, ATR 72-500 (stocké)',
+    categories: ['Turbopropulseur', 'Long-courrier'],
+    specialties: 'Code OACI KAE. Affrètement d’affaires et VIP (y compris chefs d’État) après l’arrêt de ses lignes régulières en 2025 ; premier Boeing 737 immatriculé au Burkina Faso (juillet 2026). Appel d’offres en cours pour un cargo gros porteur (B767, A330 ou équivalent).',
+    regions: 'Afrique de l’Ouest, Moyen-Orient',
+    aircraft: [
+      ['bbj', 'XT-AKD', 1, 'msn 29024, 1998, 12 sièges (dernière config. connue), basé surtout à Dubaï'],
+      ['g450', 'XT-KMA', 1, 'Gulfstream IV, msn 1021'],
+      ['g450', 'XT-ABD', 1, 'Gulfstream IV-SP, msn 1237, livré en février 2025'],
+      ['b1900d', '', 1],
+      ['atr72', '', 1, 'ATR 72-500 en stockage longue durée, remise en service prévue']
+    ],
+    notes: 'Aussi appelée Kangala Air. Téléphone, e-mail et site non trouvés dans des sources publiques : à compléter auprès de l’opérateur.',
+    checkedOn: '2026-12-07',
+    sources: [
+      { label: 'ch-aviation, « Kangala Air Express adds BBJ1 as Burkina Faso’s first B737 » (juillet 2026)', url: 'https://www.ch-aviation.com/news/169427-kangala-air-express-adds-bbj1-as-burkina-fasos-first-b737' },
+      { label: 'ch-aviation, « Burkina Faso’s Kangala Air pivots to business aviation » (mars 2025)', url: 'https://www.ch-aviation.com/news/151849-burkina-fasos-kangala-air-pivots-to-business-aviation' }
+    ]
+  }),
+  op({
+    name: 'Air Burkina', country: 'Burkina Faso', city: 'Ouagadougou', airports: 'DFFD Ouagadougou', aocCountry: 'Burkina Faso',
+    fleet: '2 Embraer 190 (104 sièges : 12 affaires, 92 économie)', categories: ['Gros porteur'],
+    specialties: 'Compagnie nationale (codes 2J / VBW), propose l’affrètement (page « Charter » de son site). Utile pour les vols de groupe et délégations.',
+    regions: 'Afrique de l’Ouest et centrale', phone: '+226 71 85 49 00', email: 'nkargougou@airburkina.bf', website: 'https://air-burkina.com',
+    aircraft: [['e190', '', 2, '104 sièges (12 affaires, 92 économie)']],
+    notes: 'Contact affrètement publié sur la page Charter : +226 71 85 49 00 et +226 25 49 23 38. Fret : +226 25 30 58 69, fret@airburkina.bf.',
+    checkedOn: '2026-12-07',
+    sources: [
+      { label: 'Air Burkina, page Charter (contacts)', url: 'https://air-burkina.com/en/products-and-services/charter' },
+      { label: 'Air Burkina, page Fret (contacts)', url: 'https://air-burkina.com/en/products-and-services/freight-services' },
+      { label: 'Wikipedia, Air Burkina (flotte, oct. 2025)', url: 'https://en.wikipedia.org/wiki/Air_Burkina' }
+    ]
+  }),
+  op({
+    name: 'Liz Aviation', country: 'Burkina Faso', city: 'Ouagadougou', airports: 'DFFD Ouagadougou',
+    fleet: 'ATR 72-600 (70 sièges), 4 appareils annoncés en juin 2024', categories: ['Turbopropulseur'],
+    specialties: 'Codes L0 / LAZ, compagnie du groupe EBOMAF (lancée en avril 2023). Lignes intérieures et régionales (Bobo-Dioulasso, Lomé–Niamtougou) ; affrètement à demander.',
+    regions: 'Burkina Faso, Togo, Afrique de l’Ouest',
+    aircraft: [['atr72', 'XT-LIZ', 4, 'ATR 72-600, 70 sièges ; autres immatriculations à compléter']],
+    notes: 'ch-aviation la présente comme « Togo’s Liz Aviation » : pays du certificat (CTA) à confirmer. Téléphone, e-mail et site non trouvés dans des sources publiques : à compléter.',
+    checkedOn: '2026-12-07',
+    sources: [
+      { label: 'ch-aviation, « Togo’s Liz Aviation makes Burkinabe debut »', url: 'https://www.ch-aviation.com/news/127172-togos-liz-aviation-makes-burkinabe-debut' },
+      { label: 'Billionaires.Africa, flotte portée à quatre appareils (juin 2024)', url: 'https://www.billionaires.africa/2024/06/06/burkinabe-tycoon-mahamadou-bonkoungou-expands-commercial-airline-fleet-to-four-aircrafts/' },
+      { label: 'Wikipedia, compagnies aériennes du Burkina Faso', url: 'https://en.wikipedia.org/wiki/List_of_airlines_of_Burkina_Faso' }
+    ]
+  }),
 ];
 
 export const COVERAGE_AFRICA = {
-  covered: ['Afrique du Sud', 'Kenya', 'Maroc', 'Égypte', 'Nigeria', 'Ghana', 'Sénégal', 'Gabon', 'Angola', 'Djibouti'],
-  thin: ['Algérie', 'Tunisie', 'Libye', 'Éthiopie', 'Tanzanie', 'Ouganda', 'Rwanda', 'Côte d’Ivoire', 'Cameroun', 'RD Congo', 'Congo', 'Mali', 'Burkina Faso', 'Niger', 'Togo', 'Bénin', 'Guinée', 'Tchad', 'Guinée équatoriale', 'Mozambique', 'Namibie', 'Botswana', 'Zambie', 'Zimbabwe', 'Madagascar', 'Maurice', 'Soudan']
+  covered: ['Afrique du Sud', 'Kenya', 'Maroc', 'Égypte', 'Nigeria', 'Ghana', 'Sénégal', 'Gabon', 'Angola', 'Djibouti', 'Burkina Faso'],
+  thin: ['Algérie', 'Tunisie', 'Libye', 'Éthiopie', 'Tanzanie', 'Ouganda', 'Rwanda', 'Côte d’Ivoire', 'Cameroun', 'RD Congo', 'Congo', 'Mali', 'Niger', 'Togo', 'Bénin', 'Guinée', 'Tchad', 'Guinée équatoriale', 'Mozambique', 'Namibie', 'Botswana', 'Zambie', 'Zimbabwe', 'Madagascar', 'Maurice', 'Soudan']
 };

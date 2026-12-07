@@ -14,6 +14,18 @@ const p = (file, path, author, license) => ({
 });
 
 export const TYPE_PHOTOS = {
+  b1900d: p("Beechcraft 1900D Lanseria (7690045470).jpg",
+    "f/fd/Beechcraft_1900D_Lanseria_%287690045470%29.jpg/960px-Beechcraft_1900D_Lanseria_%287690045470%29.jpg",
+    "Aeroprints.com", "CC BY-SA 3.0"),
+  atr72: p("Air Astra ATR72-600.jpg",
+    "2/27/Air_Astra_ATR72-600.jpg/960px-Air_Astra_ATR72-600.jpg",
+    "Mir Ridowan Sayeed 737", "CC BY-SA 3.0"),
+  e190: p("Air France Embraer 190 (3668689073).jpg",
+    "8/87/Air_France_Embraer_190_%283668689073%29.jpg/960px-Air_France_Embraer_190_%283668689073%29.jpg",
+    "RHL Images from England", "CC BY-SA 2.0"),
+  bbj: p("Untitled Boeing 737-700 (BBJ); VP-BRT@ZRH;14.01.2013 687ar (8380819766).jpg",
+    "e/e5/Untitled_Boeing_737-700_%28BBJ%29%3B_VP-BRT%40ZRH%3B14.01.2013_687ar_%288380819766%29.jpg/960px-Untitled_Boeing_737-700_%28BBJ%29%3B_VP-BRT%40ZRH%3B14.01.2013_687ar_%288380819766%29.jpg",
+    "Aero Icarus from Zürich, Switzerland", "CC BY-SA 2.0"),
   c510: p("Cessna Citation Mustang N1693L.jpg",
     "d/db/Cessna_Citation_Mustang_N1693L.jpg/960px-Cessna_Citation_Mustang_N1693L.jpg",
     "N7912 at English Wikipedia", "CC BY 3.0"),

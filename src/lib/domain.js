@@ -120,11 +120,14 @@ export function quoteTotal(q) {
   return quoteLinesTotal(q) + sumCost(quoteVisas(q)) + sumCost(quoteOptions(q)) + (Number(q.commission) || 0);
 }
 
-// What the broker books as revenue (ABDEL, 0.10.0): only the commission and the visas.
-// The flight and the options are paid on to the operator or the supplier.
+// What the broker books as revenue (ABDEL, 0.13.0: « comptabiliser que les commissions »):
+// the commission only. The flight, visas and options are paid on to the operator or supplier.
 export function quoteRevenue(q) {
-  return sumCost(quoteVisas(q)) + (Number(q.commission) || 0);
+  return Number(q.commission) || 0;
 }
+
+// Commission part of an invoice: the only amount booked in the accounts.
+export const invoiceCommission = i => Number(i.commission) || 0;
 
 export const DEFAULT_QUOTE_LINES = [
   ["Mise à disposition de l'appareil et équipage", 0.82],

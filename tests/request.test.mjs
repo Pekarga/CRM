@@ -47,7 +47,7 @@ test('multi-destinations : étapes obligatoires, titre et note', async () => {
   assert.deepEqual(validateRequest(g), {});
   const r = buildRequest(g, []);
   assert.equal(r.deal.title, 'Abidjan – Ouagadougou – Dakar, 1 pax');
-  assert.deepEqual(legLines(g), ['Abidjan → Ouagadougou, le 10/01/2027', 'Ouagadougou → Dakar, le 12/01/2027']);
+  assert.deepEqual(legLines(g), ['Abidjan → Ouagadougou, le 10/01/2027, 1 pax', 'Ouagadougou → Dakar, le 12/01/2027, 1 pax']);
   assert.match(r.deal.note, /Multi-destinations/);
   assert.equal(r.deal.legs.length, 1);
 });
@@ -59,7 +59,22 @@ test('multi-destination legs each have their own departure', async () => {
   assert.equal(legFrom(g, 0), 'Ouagadougou (DFFD)');
   assert.equal(legFrom(g, 1), 'Lomé (DXXX)');
   assert.deepEqual(allLegs(g).map(l => l.from), ['Dakar (GOBD)', 'Ouagadougou (DFFD)', 'Lomé (DXXX)']);
-  assert.deepEqual(legLines(g), ['Dakar → Ouagadougou, le 11/12/2026', 'Ouagadougou → Cotonou, le 13/12/2026', 'Lomé → Abidjan, le 15/12/2026']);
+  assert.deepEqual(legLines(g), ['Dakar → Ouagadougou, le 11/12/2026, 1 pax', 'Ouagadougou → Cotonou, le 13/12/2026, 1 pax', 'Lomé → Abidjan, le 15/12/2026, 1 pax']);
   assert.equal(buildRequest(g, []).deal.legs[1].from, 'Lomé (DXXX)');
+  assert.deepEqual(validateRequest(g), {});
+});
+
+test('multi-destinations : nombre de passagers par étape', async () => {
+  const { legPax, maxPax, allLegs, legLines, buildRequest, validateRequest } = await import('../src/lib/request.js');
+  const g = { ...EMPTY_REQUEST, name: 'X', email: 'x@y.fr', trip: 'multi', from: 'Dakar (GOBD)', to: 'Ouagadougou (DFFD)', date: '2026-12-11', pax: '4',
+    legs: [{ from: null, to: 'Cotonou (DBBB)', date: '2026-12-13', pax: null }, { from: null, to: 'Abidjan (DIAP)', date: '2026-12-15', pax: '7' }] };
+  assert.equal(legPax(g, 0), 4);
+  assert.equal(legPax(g, 1), 7);
+  assert.equal(maxPax(g), 7);
+  assert.deepEqual(allLegs(g).map(l => l.pax), [4, 4, 7]);
+  assert.equal(legLines(g)[2], 'Cotonou → Abidjan, le 15/12/2026, 7 pax');
+  const d = buildRequest(g, []).deal;
+  assert.equal(d.pax, 7); assert.equal(d.legs[1].pax, 7); assert.match(d.title, /7 pax$/);
+  assert.ok(validateRequest({ ...g, legs: [{ ...g.legs[0], pax: '0' }] }).legPax0);
   assert.deepEqual(validateRequest(g), {});
 });

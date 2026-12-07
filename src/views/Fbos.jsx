@@ -85,7 +85,7 @@ export default function Fbos() {
         <div className="panel"><div className="scroll"><table>
           <thead><tr><th>FBO</th><th>Aéroport</th><th>Prestations</th><th>Tarifs</th><th>Contact</th></tr></thead>
           <tbody>{list.map(f => (
-            <tr key={f.id} className="click" onClick={() => setView(f)}>
+            <tr key={f.id} className="click" tabIndex={0} onClick={() => setView(f)}>
               <td><b>{f.name}</b>{f.network && <div className="sub">{f.network}</div>}</td>
               <td>{f.airport}<div className="sub">{[f.city, f.country].filter(Boolean).join(', ')}</div></td>
               <td style={{ maxWidth: 280 }}>{f.services || '—'}</td>

@@ -32,9 +32,11 @@ export function Stars({ value = 0, onChange }) {
   return (
     <span aria-label={`Note ${value} sur 5`} style={{ whiteSpace: 'nowrap', letterSpacing: 1 }}>
       {[1, 2, 3, 4, 5].map(n => (
-        <span key={n} role={onChange ? 'button' : undefined} title={onChange ? `${n} sur 5` : undefined}
+        <span key={n} role={onChange ? 'button' : undefined} title={onChange ? `${n} sur 5` : undefined} aria-label={onChange ? `Noter ${n} sur 5` : undefined}
+          tabIndex={onChange ? 0 : undefined}
           onClick={onChange ? e => { e.stopPropagation(); onChange(n === value ? 0 : n); } : undefined}
-          style={{ cursor: onChange ? 'pointer' : 'default', color: n <= value ? 'var(--s0)' : 'var(--line)', fontSize: 16 }}>★</span>
+          onKeyDown={onChange ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onChange(n === value ? 0 : n); } } : undefined}
+          style={{ cursor: onChange ? 'pointer' : 'default', color: n <= value ? 'var(--s1)' : '#d4d4d8', fontSize: 16 }}>★</span>
       ))}
     </span>
   );
@@ -131,14 +133,14 @@ export default function Operators() {
           <tbody>{list.map(o => {
             const r = marketRange(o.categories);
             return (
-              <tr key={o.id} className="click" onClick={() => setView(o)}>
-                <td><b>{o.name}</b>{o.specialties && <div className="sub" style={{ maxWidth: 280 }}>{o.specialties}</div>}</td>
+              <tr key={o.id} className="click" tabIndex={0} onClick={() => setView(o)}>
+                <td><b>{o.name}</b>{o.specialties && <div className="sub clamp2" style={{ maxWidth: 280 }} title={o.specialties}>{o.specialties}</div>}</td>
                 <td>{o.city || '—'}<div className="sub">{o.country}</div></td>
                 <td style={{ maxWidth: 300 }}>{o.fleet || '—'}</td>
-                <td>{o.safety || <span className="sub">à vérifier</span>}</td>
+                <td className="nowrap">{o.safety || <span className="sub">à vérifier</span>}</td>
                 <td><Stars value={o.myRating} onChange={n => save('operators', { id: o.id, myRating: n })} /></td>
                 <td className="n">{r ? `${money(r[0])} – ${money(r[1])}` : '—'}</td>
-                <td><button className="btn small" onClick={e => { e.stopPropagation(); setPlanes(o); }}>Voir les appareils</button></td>
+                <td><button className="btn small ghost" onClick={e => { e.stopPropagation(); setPlanes(o); }}>Voir les appareils</button></td>
               </tr>
             );
           })}</tbody></table></div>

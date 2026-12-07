@@ -150,12 +150,12 @@ export default function Fleet() {
         <div className="panel"><div className="scroll"><table>
           <thead><tr><th>Opérateur</th><th>Localisation</th><th>Modèles</th><th>Plus long rayon</th><th /></tr></thead>
           <tbody>{rows.map(({ o, list, best }) => (
-            <tr key={o.id} className="click" onClick={() => setOpen(o)}>
+            <tr key={o.id} className="click" tabIndex={0} onClick={() => setOpen(o)}>
               <td><b>{o.name}</b></td>
               <td>{o.city || '—'}<div className="sub">{o.country}</div></td>
-              <td style={{ maxWidth: 360 }}>{models(list).join(', ')}<div className="sub">{list.reduce((s, a) => s + (Number(a.count) || 1), 0)} appareil(s) au moins</div></td>
+              <td style={{ maxWidth: 360 }}><div className="clamp3" title={models(list).join(', ')}>{models(list).join(', ')}</div><div className="sub">{list.reduce((s, a) => s + (Number(a.count) || 1), 0)} appareil(s) au moins</div></td>
               <td style={{ whiteSpace: 'nowrap' }}>{best ? <><b>{km(Math.round(best * NM_TO_KM))} km</b> <span className="sub">{km(best)} NM</span></> : <span className="sub">à compléter</span>}</td>
-              <td className="n"><button className="btn small" onClick={e => { e.stopPropagation(); setOpen(o); }}>Voir les appareils</button></td>
+              <td className="n"><button className="btn small ghost" onClick={e => { e.stopPropagation(); setOpen(o); }}>Voir les appareils</button></td>
             </tr>
           ))}</tbody></table></div>
           {rows.length === 0 && <p className="sub">Aucun opérateur ne correspond à ces filtres.</p>}

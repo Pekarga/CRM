@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from './lib/api.js';
-import { convert, formatMoney, CURRENCIES } from './lib/domain.js';
+import { convert, formatMoney, CURRENCIES, crewAlerts } from './lib/domain.js';
+import { Icon } from './components/Icon.jsx';
 import Overview from './views/Overview.jsx';
 import Pipeline from './views/Pipeline.jsx';
 import Clients from './views/Clients.jsx';
@@ -14,20 +15,37 @@ import Fbos from './views/Fbos.jsx';
 import { QUOTE_STATUS_OLD } from './components/Quote.jsx';
 import { DIRECTORY_VERSION, mergeDirectory } from './lib/directory.js';
 import logoUrl from './assets/logo.png';
+import iconUrl from './assets/icon.png';
 import Settings from './views/Settings.jsx';
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
 
 const TABS = [
-  ['overview', "Vue d'ensemble", Overview], ['pipeline', 'Devis', Pipeline], ['operators', 'Opérateurs', Operators], ['fbo', 'FBO', Fbos], ['clients', 'Clients', Clients],
-  ['planning', 'Planning', Planning], ['crew', 'Équipages', Crew], ['finance', 'Suivi des devis', Finance],
-  ['growth', 'Croissance', Growth], ['fleet', 'Flotte', Fleet], ['settings', 'Réglages', Settings]
+  ['overview', "Vue d'ensemble", Overview, 'home'], ['pipeline', 'Devis', Pipeline, 'search'], ['finance', 'Suivi des devis', Finance, 'file'], ['clients', 'Clients', Clients, 'users'],
+  ['operators', 'Opérateurs', Operators, 'building'], ['fleet', 'Flotte', Fleet, 'plane'], ['fbo', 'FBO', Fbos, 'pin'],
+  ['planning', 'Planning', Planning, 'calendar'], ['crew', 'Équipages', Crew, 'badge'],
+  ['growth', 'Croissance', Growth, 'chart'], ['settings', 'Réglages', Settings, 'settings']
 ];
+// Sections of the side menu, in the order a broker uses them.
+const GROUPS = [
+  ['Courtage', ['overview', 'pipeline', 'finance', 'clients']],
+  ['Annuaire', ['operators', 'fleet', 'fbo']],
+  ['Exploitation', ['planning', 'crew']],
+  ['Pilotage', ['growth']]
+];
+const TAB_KEY = 'onesky-tab';
 
 export default function App() {
   const [data, setData] = useState(null);
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState(() => { try { const t = localStorage.getItem(TAB_KEY); return TABS.some(x => x[0] === t) ? t : 'overview'; } catch { return 'overview'; } });
+  useEffect(() => { try { localStorage.setItem(TAB_KEY, tab); } catch { /* ignore */ } document.querySelector('main')?.scrollTo(0, 0); }, [tab]);
+  // Rows and cards that open a record are focusable: Enter or Space opens them like a click.
+  useEffect(() => {
+    const k = e => { const el = e.target; if ((e.key === 'Enter' || e.key === ' ') && el instanceof HTMLElement && el.matches('.click, .card')) { e.preventDefault(); el.click(); } };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
   const [toast, setToast] = useState('');
   const [loadError, setLoadError] = useState('');
 
@@ -69,18 +87,38 @@ export default function App() {
   if (!ctx) return <div className="empty">Chargement…</div>;
   const View = TABS.find(t => t[0] === tab)[2];
 
+  const badges = {
+    finance: data.quotes.filter(q => q.status === 'Envoyé').length,
+    crew: crewAlerts(data.crew, data.flights).length
+  };
+  const NavItem = ([k, label, , icon]) => (
+    <button key={k} className="nav-item" aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)} title={label}>
+      <Icon name={icon} /><span className="nav-label">{label}</span>
+      {badges[k] ? <span className="nav-badge" aria-label={`${badges[k]} à traiter`}>{badges[k]}</span> : null}
+    </button>
+  );
+  const byKey = k => TABS.find(t => t[0] === k);
+
   return (
     <Ctx.Provider value={ctx}>
       <div className="app">
-        <div className="top">
-          <div className="brand"><img src={logoUrl} alt="One Sky, Many Worlds" className="logo-img" /><span className="sub" style={{ fontWeight: 600 }}>CRM</span></div>
-          <nav className="tabs" role="tablist">
-            {TABS.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}
+        <aside className="side">
+          <div className="brand"><img src={logoUrl} alt="One Sky, Many Worlds" className="logo-img" /><img src={iconUrl} alt="One Sky" className="logo-icon" /><span className="brand-crm">CRM</span></div>
+          <nav className="nav" aria-label="Menu principal">
+            {GROUPS.map(([g, keys]) => (
+              <div className="nav-group" key={g}><div className="nav-title">{g}</div>{keys.map(k => NavItem(byKey(k)))}</div>
+            ))}
           </nav>
-          <div className="seg" title="Devise d'affichage des totaux">
-            {Object.entries(CURRENCIES).map(([k, c]) => <button key={k} aria-pressed={ctx.cur === k} onClick={() => ctx.setSettings({ displayCurrency: k })}>{c.symbol}</button>)}
+          <div className="side-foot">
+            {NavItem(byKey('settings'))}
+            <div className="cur-block">
+              <span className="nav-title" id="cur-label">Devise d'affichage</span>
+              <div className="seg" role="group" aria-labelledby="cur-label">
+                {Object.entries(CURRENCIES).map(([k, c]) => <button key={k} aria-pressed={ctx.cur === k} title={c.label} onClick={() => ctx.setSettings({ displayCurrency: k })}>{c.symbol}</button>)}
+              </div>
+            </div>
           </div>
-        </div>
+        </aside>
         <main><View /></main>
         {toast && <div className="toast" role="status">{toast}</div>}
       </div>

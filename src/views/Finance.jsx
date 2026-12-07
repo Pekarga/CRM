@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../App.jsx';
-import { CURRENCIES, invoiceStatus, invoiceAgeBucket, monthKeys, monthLabel, quoteTotal, formatDate, today, addDays } from '../lib/domain.js';
+import { CURRENCIES, invoiceStatus, invoiceAgeBucket, monthKeys, monthLabel, quoteTotal, niceStep, formatDate, today, addDays } from '../lib/domain.js';
 import { Head, HBar, FormModal } from '../components/ui.jsx';
 import { QuoteEditor, exportQuotePdf, QUOTE_STATUS } from '../components/Quote.jsx';
 import { api } from '../lib/api.js';
@@ -16,10 +16,11 @@ function CashChart({ months, collected, invoiced, cur, money }) {
     return () => ro.disconnect();
   }, []);
   const { w: W, h: H } = size, l = 64, r = 14, t = 12, b = 26;
-  const mx = Math.max(1, ...collected, ...invoiced) * 1.1;
+  // Round axis steps (1, 2, 2.5 or 5 × 10^n) so the labels read 0 / 20 000 / 40 000 rather than 30 397.
+  const step = niceStep(Math.max(1, ...collected, ...invoiced) * 1.05 / 3), mx = step * 3;
   const X = i => l + i * (W - l - r) / (months.length - 1), Y = v => t + (H - t - b) * (1 - v / mx);
   const path = a => a.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
-  const ticks = [0, mx / 3, 2 * mx / 3];
+  const ticks = [0, step, 2 * step, 3 * step];
   return (
     <div className="fig" ref={ref}><svg>
       {ticks.map(v => <g key={v}><line x1={l} x2={W - r} y1={Y(v)} y2={Y(v)} stroke="var(--line)" /><text x={l - 6} y={Y(v) + 4} textAnchor="end">{money(v, cur)}</text></g>)}
@@ -36,7 +37,8 @@ export default function Finance() {
   const [filter, setFilter] = useState('Toutes');
   const [inv, setInv] = useState(null);
   const [quote, setQuote] = useState(null);
-  const [qf, setQf] = useState('Devis');
+  // Open on the first status that has quotes, so the table is not empty when there is work to show.
+  const [qf, setQf] = useState(() => ['Devis', 'Envoyé', 'Validé', 'Effectué'].find(st => data.quotes.some(q => q.status === st)) ?? '');
   const sum = list => list.reduce((s, i) => s + inCur(i.amount, i.currency), 0);
   const withSt = data.invoices.map(i => ({ ...i, st: invoiceStatus(i) }));
   const months = monthKeys(6);
@@ -79,7 +81,7 @@ export default function Finance() {
           <tbody>{quotes.map(q => {
             const i = QUOTE_STATUS.indexOf(q.status), next = q.status !== 'Refusé' ? QUOTE_STATUS[i + 1] : null;
             return (
-              <tr key={q.id} className="click" onClick={() => setQuote(q)}>
+              <tr key={q.id} className="click" tabIndex={0} onClick={() => setQuote(q)}>
                 <td>{q.number}</td><td>{byId('clients', q.clientId)?.name}</td><td>{q.route}</td><td>{formatDate(q.flightDate || q.date, true)}</td>
                 <td className="n">{money(quoteTotal(q), q.currency)}</td><td><span className={'st ' + (ST_Q[q.status] || 'due')}>{q.status}</span></td>
                 <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
@@ -105,7 +107,7 @@ export default function Finance() {
         <div className="scroll"><table>
           <thead><tr><th>N°</th><th>Client</th><th>Objet</th><th>Échéance</th><th className="n">Montant</th><th>Statut</th><th /></tr></thead>
           <tbody>{list.map(i => (
-            <tr key={i.id} className="click" onClick={() => setInv(i)}>
+            <tr key={i.id} className="click" tabIndex={0} onClick={() => setInv(i)}>
               <td>{i.number}</td><td>{byId('clients', i.clientId)?.name}</td><td>{i.label}</td><td>{formatDate(i.dueDate, true)}</td>
               <td className="n">{money(i.amount, i.currency)}{i.currency !== cur && <div className="sub">{new Intl.NumberFormat('fr-FR').format(i.amount)} {CURRENCIES[i.currency].symbol}</div>}</td>
               <td><span className={'st ' + ST_CLASS[i.st]}>{i.st}</span></td>

@@ -68,3 +68,13 @@ test('a multi-destination leg can start elsewhere than the previous destination'
   assert.equal(r.legs[1].from.code, 'DIAP');
   assert.equal(r.legs[2].from.code, r.legs[1].to.code);
 });
+
+test('les filtres se cherchent en tapant', async () => {
+  const { searchOptions, typedKm } = await import('../src/lib/search.js');
+  const opts = [{ value: 'a', label: 'Côte d’Ivoire (3)' }, { value: 'b', label: 'Sénégal (2)' }, { value: 'c', label: 'Maroc (5)' }];
+  assert.deepEqual(searchOptions(opts, 'senegal').map(o => o.value), ['b']);
+  assert.deepEqual(searchOptions(opts, 'cote iv').map(o => o.value), ['a']);
+  assert.equal(searchOptions(opts, '').length, 3);
+  assert.equal(typedKm('3 500 km'), 3500);
+  assert.equal(typedKm('Maroc'), null);
+});

@@ -151,13 +151,16 @@ tr.click:focus-visible{outline:none}tr.click:focus-visible td:first-child{box-sh
 .rf-btn{padding:12px 28px;font-size:15px;font-weight:600;box-shadow:0 4px 12px rgba(208,17,43,.25)}
 .rf-btn.ghost{box-shadow:none}
 .rf-ok{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:#fdecee;color:var(--s2);font-weight:500}
+.rf-leg{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px 14px;align-items:start;padding-top:10px;border-top:1px dashed var(--line)}
+.rf-leg-x{margin-top:27px}
+.rf-leg-add{grid-column:1/-1}
 /* Filtres des appareils disponibles */
 .flt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px 12px;align-items:end;padding:14px;margin:0 0 12px;border:1px solid var(--line);border-radius:14px;background:#fafafa}
 .flt select{border:1px solid #d9d9de;background:#fff;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;font-weight:400;color:var(--ink);width:100%}
 .flt select:focus{outline:none;border-color:var(--s1);box-shadow:0 0 0 3px rgba(208,17,43,.15)}
 .flt-reset{margin-bottom:6px}
 @media (max-width:1100px){.flt{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:900px){.rf-grid,.rf-grid.rf-3{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.rf-grid,.rf-grid.rf-3,.rf-leg{grid-template-columns:minmax(0,1fr)}}
 
 /* Side menu */
 .side{display:flex;flex-direction:column;gap:14px;padding:18px 12px 14px;border-right:1px solid var(--line);overflow-y:auto;background:var(--panel)}

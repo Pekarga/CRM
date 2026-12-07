@@ -53,3 +53,11 @@ test('filtres : pays, compagnie, rayon et positionnement', async () => {
   assert.deepEqual(c.countries.map(x => [x.value, x.n]), [['Maroc', 1], ['Nigeria', 2]]);
   assert.equal(c.operators.length, 3);
 });
+
+test('multi-destinations : la plus longue étape compte pour le sans escale', () => {
+  const r = matchAircraft({ operators: [], opAircraft: [] }, { from: 'LFPB', to: 'LSGG', stops: ['DIAP'] });
+  assert.equal(r.legs.length, 2);
+  assert.equal(r.dist, Math.max(...r.legs.map(l => l.dist)));
+  assert.ok(r.dist > 4000);
+  assert.equal(matchAircraft({ operators: [], opAircraft: [] }, { from: 'LFPB', to: 'LSGG', stops: ['zzzz'] }).missingStop, 'zzzz');
+});

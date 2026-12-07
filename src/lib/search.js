@@ -68,9 +68,16 @@ export function operatorBase(op) {
 export const RANGE_MARGIN = 1.1;
 
 // needs: { pax, wifi, lav, catering }. Each answer is 'oui', 'non' or 'à confirmer'.
-export function matchAircraft(data, { from, to, pax = 0, wifi = false, lav = false }) {
+// stops: further destinations after `to` (multi-destination trip). The longest leg decides
+// whether an aircraft flies the whole trip without a technical stop.
+export function matchAircraft(data, { from, to, stops = [], pax = 0, wifi = false, lav = false }) {
   const dep = findAirport(from), arr = findAirport(to);
-  const dist = distanceKm(dep, arr);
+  const extra = stops.map(t => ({ text: t, airport: findAirport(t) }));
+  const points = [dep, arr, ...extra.map(x => x.airport)];
+  const legs = points.slice(1).map((b, i) => ({ from: points[i], to: b, dist: distanceKm(points[i], b) }));
+  const missingStop = extra.find(x => String(x.text).trim() && !x.airport)?.text || null;
+  const known = legs.filter(l => l.dist != null && l.to);
+  const dist = dep && arr ? Math.max(...known.map(l => l.dist)) : null;
   const ops = Object.fromEntries(data.operators.map(o => [o.id, o]));
   const bases = {};
   const out = [];
@@ -94,7 +101,7 @@ export function matchAircraft(data, { from, to, pax = 0, wifi = false, lav = fal
   }
   const rank = r => (r.nonStop === true ? 0 : r.nonStop == null ? 1 : 2);
   out.sort((x, y) => rank(x) - rank(y) || (x.reposition ?? 1e9) - (y.reposition ?? 1e9) || (x.range ?? 1e9) - (y.range ?? 1e9));
-  return { dep, arr, dist, results: out };
+  return { dep, arr, dist, legs, missingStop, results: out };
 }
 
 // Filters on the "Appareils disponibles" list. country: operator country; operatorId; range: ''

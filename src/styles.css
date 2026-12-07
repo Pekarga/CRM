@@ -216,3 +216,5 @@ tr.click:focus-visible{outline:none}tr.click:focus-visible td:first-child{box-sh
 .clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .deal .btn:hover:not(:disabled){background:#fde8eb}
 .deal .btn.ghost:hover:not(:disabled){background:rgba(255,255,255,.14)}
+
+.app-version{font-size:11.5px;color:var(--mute);padding:2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

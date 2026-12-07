@@ -14,7 +14,7 @@ export default function Settings() {
 
   return (
     <>
-      <Head title="Réglages" />
+      <Head title="Réglages" kpis={[{ value: `v${__APP_VERSION__}`, label: "version de l'application" }]} />
       <div className="grid">
         <section className="panel"><h2>Votre société (en-tête des devis PDF)</h2>
           <div className="form">

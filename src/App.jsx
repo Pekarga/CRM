@@ -117,6 +117,7 @@ export default function App() {
                 {Object.entries(CURRENCIES).map(([k, c]) => <button key={k} aria-pressed={ctx.cur === k} title={c.label} onClick={() => ctx.setSettings({ displayCurrency: k })}>{c.symbol}</button>)}
               </div>
             </div>
+            <div className="app-version" title="Version de l'application">One Sky CRM v{__APP_VERSION__}</div>
           </div>
         </aside>
         <main><View /></main>

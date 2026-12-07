@@ -61,3 +61,10 @@ test('multi-destinations : la plus longue étape compte pour le sans escale', ()
   assert.ok(r.dist > 4000);
   assert.equal(matchAircraft({ operators: [], opAircraft: [] }, { from: 'LFPB', to: 'LSGG', stops: ['zzzz'] }).missingStop, 'zzzz');
 });
+
+test('a multi-destination leg can start elsewhere than the previous destination', () => {
+  const r = matchAircraft({ operators: [], opAircraft: [] }, { from: 'GOBD', to: 'DFFD', stops: [{ from: 'DIAP', to: 'DBBB' }, 'DXXX'] });
+  assert.equal(r.legs.length, 3);
+  assert.equal(r.legs[1].from.code, 'DIAP');
+  assert.equal(r.legs[2].from.code, r.legs[1].to.code);
+});

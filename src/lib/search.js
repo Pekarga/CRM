@@ -68,15 +68,23 @@ export function operatorBase(op) {
 export const RANGE_MARGIN = 1.1;
 
 // needs: { pax, wifi, lav, catering }. Each answer is 'oui', 'non' or 'à confirmer'.
-// stops: further destinations after `to` (multi-destination trip). The longest leg decides
+// stops: further legs after `to` (multi-destination trip), each a destination text or
+// { from, to } when the leg starts elsewhere than the previous destination. The longest leg decides
 // whether an aircraft flies the whole trip without a technical stop.
 export function matchAircraft(data, { from, to, stops = [], pax = 0, wifi = false, lav = false }) {
   const dep = findAirport(from), arr = findAirport(to);
-  const extra = stops.map(t => ({ text: t, airport: findAirport(t) }));
-  const points = [dep, arr, ...extra.map(x => x.airport)];
-  const legs = points.slice(1).map((b, i) => ({ from: points[i], to: b, dist: distanceKm(points[i], b) }));
-  const missingStop = extra.find(x => String(x.text).trim() && !x.airport)?.text || null;
-  const known = legs.filter(l => l.dist != null && l.to);
+  const extra = stops.map(s => typeof s === 'string' ? { to: s } : s).map(s => ({
+    text: s.to, airport: findAirport(s.to),
+    fromText: s.from, fromAirport: String(s.from ?? '').trim() ? findAirport(s.from) : undefined
+  }));
+  const legs = [{ from: dep, to: arr, dist: distanceKm(dep, arr) }];
+  extra.forEach(x => {
+    const from = x.fromAirport === undefined ? legs[legs.length - 1].to : x.fromAirport;
+    legs.push({ from, to: x.airport, dist: distanceKm(from, x.airport) });
+  });
+  const missingStop = extra.find(x => String(x.text).trim() && !x.airport)?.text
+    || extra.find(x => String(x.fromText ?? '').trim() && !x.fromAirport)?.fromText || null;
+  const known = legs.filter(l => l.dist != null && l.from && l.to);
   const dist = dep && arr ? Math.max(...known.map(l => l.dist)) : null;
   const ops = Object.fromEntries(data.operators.map(o => [o.id, o]));
   const bases = {};

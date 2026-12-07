@@ -51,3 +51,15 @@ test('multi-destinations : étapes obligatoires, titre et note', async () => {
   assert.match(r.deal.note, /Multi-destinations/);
   assert.equal(r.deal.legs.length, 1);
 });
+
+test('multi-destination legs each have their own departure', async () => {
+  const { legFrom, allLegs, legLines, buildRequest, validateRequest } = await import('../src/lib/request.js');
+  const g = { ...EMPTY_REQUEST, name: 'X', email: 'x@y.fr', trip: 'multi', from: 'Dakar (GOBD)', to: 'Ouagadougou (DFFD)', date: '2026-12-11',
+    legs: [{ from: null, to: 'Cotonou (DBBB)', date: '2026-12-13' }, { from: 'Lomé (DXXX)', to: 'Abidjan (DIAP)', date: '2026-12-15' }] };
+  assert.equal(legFrom(g, 0), 'Ouagadougou (DFFD)');
+  assert.equal(legFrom(g, 1), 'Lomé (DXXX)');
+  assert.deepEqual(allLegs(g).map(l => l.from), ['Dakar (GOBD)', 'Ouagadougou (DFFD)', 'Lomé (DXXX)']);
+  assert.deepEqual(legLines(g), ['Dakar → Ouagadougou, le 11/12/2026', 'Ouagadougou → Cotonou, le 13/12/2026', 'Lomé → Abidjan, le 15/12/2026']);
+  assert.equal(buildRequest(g, []).deal.legs[1].from, 'Lomé (DXXX)');
+  assert.deepEqual(validateRequest(g), {});
+});

@@ -136,3 +136,19 @@ export function filterChoices(results) {
   };
   return { countries: count(r => r.op.country, r => r.op.country), operators: count(r => r.op.id, r => r.op.name) };
 }
+
+// Options of a filter list that match what the broker typed (accents and case ignored,
+// every word must appear). An empty query keeps them all.
+const foldText = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+export function searchOptions(options, query) {
+  const words = foldText(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return options;
+  return options.filter(o => { const t = foldText(o.label); return words.every(w => t.includes(w)); });
+}
+
+// A distance typed in a filter ("3500", "3 500 km") → 3500, else null.
+export function typedKm(query) {
+  const m = String(query ?? '').replace(/[\s  .]/g, '').match(/^(\d+)(km)?$/i);
+  const n = m ? Number(m[1]) : 0;
+  return n > 0 ? n : null;
+}

@@ -37,3 +37,17 @@ test('demande : un client existant ne perd pas ses coordonnées', () => {
   assert.deepEqual(r.client, { id: 'c3', email: 'new@x.com' });
   assert.equal(r.isNew, false);
 });
+
+test('multi-destinations : étapes obligatoires, titre et note', async () => {
+  const { legLines } = await import('../src/lib/request.js');
+  assert.ok(validateRequest(f({ trip: 'multi' })).legs);
+  assert.ok(validateRequest(f({ trip: 'multi', legs: [{ to: '', date: '' }] })).leg0);
+  assert.ok(validateRequest(f({ trip: 'multi', date: '2027-01-10', legs: [{ to: 'Nice', date: '2027-01-09' }] })).legDate0);
+  const g = f({ from: 'Abidjan (DIAP)', to: 'Ouagadougou', trip: 'multi', date: '2027-01-10', legs: [{ to: 'Dakar', date: '2027-01-12' }] });
+  assert.deepEqual(validateRequest(g), {});
+  const r = buildRequest(g, []);
+  assert.equal(r.deal.title, 'Abidjan – Ouagadougou – Dakar, 1 pax');
+  assert.deepEqual(legLines(g), ['Abidjan → Ouagadougou, le 10/01/2027', 'Ouagadougou → Dakar, le 12/01/2027']);
+  assert.match(r.deal.note, /Multi-destinations/);
+  assert.equal(r.deal.legs.length, 1);
+});

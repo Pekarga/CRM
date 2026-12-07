@@ -33,3 +33,31 @@ test('recherche : places, rayon et toilettes filtrent les appareils', () => {
   assert.equal(matchAircraft(data, { from: 'LFPB', to: 'LSGG', pax: 2, lav: true }).results.some(x => x.aircraft.id === 'a1'), false);
   assert.equal(matchAircraft(data, { from: 'LFPB', to: 'LSGG', wifi: true }).results.some(x => x.aircraft.id === 'a4'), false);
 });
+
+test('filtres : pays, compagnie, rayon et positionnement', async () => {
+  const { filterResults, filterChoices, NO_FILTERS } = await import('../src/lib/search.js');
+  const r = [
+    { op: { id: 'a', name: 'Alpha', country: 'Maroc' }, range: 6000, nonStop: true, reposition: 0 },
+    { op: { id: 'b', name: 'Beta', country: 'Nigeria' }, range: 3000, nonStop: false, reposition: 800 },
+    { op: { id: 'c', name: 'Gamma', country: 'Nigeria' }, range: null, nonStop: null, reposition: null }
+  ];
+  const ids = f => filterResults(r, { ...NO_FILTERS, ...f }).map(x => x.op.id).join('');
+  assert.equal(ids({}), 'abc');
+  assert.equal(ids({ country: 'Nigeria' }), 'bc');
+  assert.equal(ids({ operatorId: 'b' }), 'b');
+  assert.equal(ids({ range: 'nonstop' }), 'a');
+  assert.equal(ids({ range: '4000' }), 'a');
+  assert.equal(ids({ reposition: '50' }), 'a');
+  assert.equal(ids({ reposition: '1000' }), 'ab');
+  const c = filterChoices(r);
+  assert.deepEqual(c.countries.map(x => [x.value, x.n]), [['Maroc', 1], ['Nigeria', 2]]);
+  assert.equal(c.operators.length, 3);
+});
+
+test('multi-destinations : la plus longue étape compte pour le sans escale', () => {
+  const r = matchAircraft({ operators: [], opAircraft: [] }, { from: 'LFPB', to: 'LSGG', stops: ['DIAP'] });
+  assert.equal(r.legs.length, 2);
+  assert.equal(r.dist, Math.max(...r.legs.map(l => l.dist)));
+  assert.ok(r.dist > 4000);
+  assert.equal(matchAircraft({ operators: [], opAircraft: [] }, { from: 'LFPB', to: 'LSGG', stops: ['zzzz'] }).missingStop, 'zzzz');
+});

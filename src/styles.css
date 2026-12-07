@@ -163,6 +163,10 @@ tr.click:focus-visible{outline:none}tr.click:focus-visible td:first-child{box-sh
 .vq-opt{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}.vq-opt>label{flex:1;min-width:160px}
 .vq label.vq-check{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-weight:600;flex:0 0 auto;padding-bottom:9px}
 .vq .lines input{width:100%}
+.cot-sum{width:100%;max-width:420px;margin-left:auto;border-collapse:collapse;font-size:13.5px}
+.cot-sum td{padding:4px 6px;border-bottom:1px solid var(--line)}
+.cot-sum tr.tot td{font-weight:700;font-size:15px;border-top:1.5px solid var(--ink)}
+.cot-sum tr.rev td{color:var(--s1);font-weight:600;border-bottom:0}
 /* Filtres des appareils disponibles */
 .flt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px 12px;align-items:end;padding:14px;margin:0 0 12px;border:1px solid var(--line);border-radius:14px;background:#fafafa}
 .flt select{border:1px solid #d9d9de;background:#fff;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;font-weight:400;color:var(--ink);width:100%}

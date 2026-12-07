@@ -1,6 +1,7 @@
 // PDF of a validated quote (« Validé »), on ABDEL's model « Cotation de vol charter » in French
 // and English: quotation, acceptance and signatures, aircraft charter agreement, dangerous goods.
-import { quoteTotal } from './domain.js';
+import { quoteTotal, quoteVisas, quoteOptions } from './domain.js';
+import { countryEn } from './countries.js';
 import { LOGO_DATA_URL } from '../assets/logo-data.js';
 import { findAirport } from './search.js';
 import { amountFr, amountEn, figuresEn, figuresFr } from './amount-words.js';
@@ -41,11 +42,15 @@ export const MODEL_COMPANY = {
 };
 export const withModelCompany = c => Object.fromEntries(Object.entries({ ...MODEL_COMPANY, ...c }).map(([k, v]) => [k, v || MODEL_COMPANY[k] || '']));
 
-// Included services printed on the quotation, visa assistance first when it is offered.
+// Included services printed on the quotation: one visa assistance line per country, the paid
+// options, then the other included services. Costs are not printed (all-in price).
 export function quoteServices(q) {
-  const list = [];
-  if (q.visa?.on) list.push({ fr: `Assistance visa${q.visa.fr ? ' – ' + q.visa.fr : ''}`, en: `Visa assistance${q.visa.en ? ' – ' + q.visa.en : ''}` });
-  return [...list, ...(q.services || []).filter(s => s.fr || s.en)];
+  const visas = quoteVisas(q).filter(v => v.country || v.en).map(v => {
+    const en = v.en || countryEn(v.country);
+    return { fr: `Assistance visa – ${v.country || en}`, en: `Visa assistance – ${en || v.country}` };
+  });
+  const opts = quoteOptions(q).filter(o => o.label || o.en).map(o => ({ fr: o.label || o.en, en: o.en || o.label }));
+  return [...visas, ...opts, ...(q.services || []).filter(s => s.fr || s.en)];
 }
 
 export function salutation(s) {

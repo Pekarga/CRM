@@ -105,16 +105,25 @@ export function flightConflicts(flight, flights) {
   return { crew, aircraft: !!aircraft };
 }
 
-// All-in price: the quote lines, plus the visa assistance and the broker's commission when set.
+// Visa lines (one per country) and paid options of a quote. Quotes from 0.10.0 had a single
+// « visa » block: it is read as one visa line.
+export function quoteVisas(q) {
+  if (Array.isArray(q.visas)) return q.visas;
+  return q.visa?.on ? [{ country: q.visa.fr || '', en: q.visa.en || '', cost: q.visa.amount || '' }] : [];
+}
+export const quoteOptions = q => Array.isArray(q.options) ? q.options : [];
+const sumCost = list => list.reduce((s, x) => s + (Number(x.cost) || 0), 0);
+export const quoteLinesTotal = q => (q.lines || []).reduce((s, l) => s + (Number(l.amount) || 0), 0);
+
+// All-in price: quote lines (the flight) + visas + options + the broker's commission.
 export function quoteTotal(q) {
-  const lines = (q.lines || []).reduce((s, l) => s + (Number(l.amount) || 0), 0);
-  return lines + (q.visa?.on ? Number(q.visa.amount) || 0 : 0) + (Number(q.commission) || 0);
+  return quoteLinesTotal(q) + sumCost(quoteVisas(q)) + sumCost(quoteOptions(q)) + (Number(q.commission) || 0);
 }
 
-// What the broker books as revenue (ABDEL, 0.10.0): only the commission and the visa assistance.
-// The rest of the price goes to the operator.
+// What the broker books as revenue (ABDEL, 0.10.0): only the commission and the visas.
+// The flight and the options are paid on to the operator or the supplier.
 export function quoteRevenue(q) {
-  return (q.visa?.on ? Number(q.visa.amount) || 0 : 0) + (Number(q.commission) || 0);
+  return sumCost(quoteVisas(q)) + (Number(q.commission) || 0);
 }
 
 export const DEFAULT_QUOTE_LINES = [

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Icon } from '../components/Icon.jsx';
 import { useApp } from '../App.jsx';
 import { SearchSelect } from '../components/SearchSelect.jsx';
 import { api } from '../lib/api.js';
@@ -65,10 +66,10 @@ function OperatorSheet({ op, onClose, onEdit }) {
   const [planes, setPlanes] = useState(false);
   if (planes) return <OperatorAircraftModal op={o} onClose={() => setPlanes(false)} />;
   const hist = operatorQuotes(data, o.id).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  const row = (label, value) => value ? <div style={{ display: 'grid', gridTemplateColumns: '150px minmax(0,1fr)', gap: 12, padding: '6px 0', borderTop: '1px solid var(--line)' }}><span className="sub">{label}</span><span>{value}</span></div> : null;
+  const row = (label, value) => value ? <div style={{ display: 'grid', gridTemplateColumns: '150px minmax(0,1fr)', gap: 12, padding: '8px 0', borderTop: '1px solid var(--line)' }}><span className="sub">{label}</span><span>{value}</span></div> : null;
   return (
     <Modal title={o.name} kicker={[o.city, o.country].filter(Boolean).join(' · ')} onClose={onClose} className="wide">
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 10, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
         <Stars value={o.myRating} onChange={n => save('operators', { id: o.id, myRating: n })} /><span className="sub">votre note</span>
         <span className="spacer" />
         {o.phone && <button className="btn ghost small" onClick={() => api.openExternal('tel:' + o.phone.replace(/\s/g, ''))}>Appeler {o.phone}</button>}
@@ -88,7 +89,7 @@ function OperatorSheet({ op, onClose, onEdit }) {
       {row('Contact', [o.phone, o.email].filter(Boolean).join(' · '))}
       {row('Notes', o.notes)}
       {row('Sources', o.sources?.length ? <span>{o.sources.map((s, i) => <span key={i}>{i ? ' · ' : ''}<Link href={s.url}>{s.label}</Link></span>)}{o.checkedOn ? <span className="sub"> (vérifié le {formatDate(o.checkedOn, true)})</span> : null}</span> : null)}
-      <h3 style={{ fontSize: 15, margin: '18px 0 6px' }}>Cotations reçues de cet opérateur</h3>
+      <h3 style={{ fontSize: 15, margin: '20px 0 8px' }}>Cotations reçues de cet opérateur</h3>
       {hist.length === 0 ? <p className="sub">Aucune pour l'instant. Ajoutez-en depuis une affaire du Pipeline.</p> :
         <ul className="list">{hist.map(q => <li key={q.id}><span className="when">{formatDate(q.date)}</span><div>{q.deal.title}<div className="sub">{q.aircraft || 'appareil non précisé'} · {q.status}</div></div><b>{q.price ? native(q.price, q.currency) : '—'}</b></li>)}</ul>}
       <div className="acts"><button className="btn" onClick={() => onEdit(o)}>Modifier</button></div>
@@ -126,7 +127,7 @@ export default function Operators() {
         <SearchSelect compact width={200} label="Catégorie" all="Toutes les catégories" value={cat} onChange={setCat} options={AIRCRAFT_CATEGORIES.map(c => ({ value: c, label: c }))} />
         <SearchSelect compact width={170} label="Tri" value={sort} onChange={setSort} options={[{ value: 'rating', label: 'Tri : votre note' }, { value: 'name', label: 'Tri : nom' }, { value: 'country', label: 'Tri : pays' }]} />
         <span className="spacer" />
-        <button className="btn" onClick={() => setForm({ categories: [], myRating: 0, sources: [] })}>+ Nouvel opérateur</button>
+        <button className="btn" onClick={() => setForm({ categories: [], myRating: 0, sources: [] })}><Icon name="plus" size={16} />Nouvel opérateur</button>
       </div>
       {data.operators.length === 0 ? <Empty title="Aucun opérateur" text="Ajoutez les opérateurs avec qui vous travaillez." /> : (
         <div className="panel"><div className="scroll"><table>
@@ -146,7 +147,7 @@ export default function Operators() {
             );
           })}</tbody></table></div>
           {list.length === 0 && <p className="sub">Aucun opérateur ne correspond à ces filtres.</p>}
-          <p className="sub" style={{ marginTop: 10 }}>Tarif marché : fourchette horaire indicative par catégorie d'appareil, d'après <Link href={MARKET_RATES.source.url}>{MARKET_RATES.source.label}</Link>. Le vrai prix est celui de la cotation que l'opérateur vous envoie. Les audits de sécurité ne sont pas pré-remplis : vérifiez-les sur les registres ARGUS et Wyvern avant de les saisir.</p>
+          <p className="sub" style={{ marginTop: 12 }}>Tarif marché : fourchette horaire indicative par catégorie d'appareil, d'après <Link href={MARKET_RATES.source.url}>{MARKET_RATES.source.label}</Link>. Le vrai prix est celui de la cotation que l'opérateur vous envoie. Les audits de sécurité ne sont pas pré-remplis : vérifiez-les sur les registres ARGUS et Wyvern avant de les saisir.</p>
         </div>
       )}
       {planes && <OperatorAircraftModal op={planes} onClose={() => setPlanes(null)} />}

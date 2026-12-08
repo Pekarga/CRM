@@ -1,4 +1,6 @@
 import { TYPE_BY_KEY } from '../lib/aircraft-types.js';
+import { Route } from '../components/Route.jsx';
+import { Icon } from '../components/Icon.jsx';
 import { useState } from 'react';
 import { useApp } from '../App.jsx';
 import { FLIGHT_STATUS, flightConflicts, formatDate, today, addDays } from '../lib/domain.js';
@@ -51,7 +53,7 @@ export default function Planning() {
       ]} />
       <div className="bar">
         <div className="seg"><button aria-pressed={!past} onClick={() => setPast(false)}>À venir</button><button aria-pressed={past} onClick={() => setPast(true)}>Passés</button></div>
-        <span className="spacer" /><button className="btn" onClick={() => setForm({ date: t, status: 'Planifié', crewIds: [] })}>+ Nouveau vol</button>
+        <span className="spacer" /><button className="btn" onClick={() => setForm({ date: t, status: 'Planifié', crewIds: [] })}><Icon name="plus" size={16} />Nouveau vol</button>
       </div>
       <div className="grid">
         <section className="panel"><h2>{past ? 'Vols passés' : 'Vols à venir'}</h2>
@@ -61,7 +63,7 @@ export default function Planning() {
               return (
                 <li key={f.id} className="click" tabIndex={0} onClick={() => setForm(f)}>
                   <span className="when">{formatDate(f.date)}</span>
-                  <div>{f.from} → {f.to} {f.status !== 'Planifié' && <span className="sub">· {f.status}</span>}
+                  <div><Route from={f.from} to={f.to} /> {f.status !== 'Planifié' && <span className="sub">· {f.status}</span>}
                     <div className="sub">{byId('clients', f.clientId)?.name || 'Sans client'} · {aircraftLabel(data, f.aircraftId) || 'appareil à définir'}{f.blockHours ? ` · ${f.blockHours} h` : ''}</div>
                     <div className="sub">Équipage : {(f.crewIds || []).map(id => byId('crew', id)?.name).filter(Boolean).join(', ') || 'à affecter'}</div>
                     {(conf.crew.length > 0 || conf.aircraft) && <div className="warn" style={{ fontSize: 12.5 }}>Conflit de planning ce jour-là</div>}
@@ -80,7 +82,7 @@ export default function Planning() {
                 return <span key={a.id + d} className={'c' + (fl ? ' on' : '')} title={fl ? `${formatDate(d)} : ${fl.from} → ${fl.to}` : `${formatDate(d)} : libre`} />;
               })])}
             </div></div>
-            <p className="sub" style={{ marginTop: 10 }}><span style={{ color: 'var(--s1)' }}>■</span> en vol · <span style={{ opacity: .45 }}>■</span> libre</p>
+            <p className="sub" style={{ marginTop: 12 }}><span className="key on" /> en vol <span className="key" /> libre</p>
           </>}
         </section>
       </div>

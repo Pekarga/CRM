@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon } from '../components/Icon.jsx';
 import { useApp } from '../App.jsx';
 import { CREW_ROLES, FTL_LIMIT_28D, crewHours28, crewAlerts, formatDate, daysBetween, today } from '../lib/domain.js';
 import { Head, FormModal, Empty } from '../components/ui.jsx';
@@ -33,7 +34,7 @@ export default function Crew() {
         { value: data.crew.length, label: 'membres au total' },
         { value: alerts.length, label: 'alertes' }
       ]} />
-      <div className="bar"><span className="spacer" /><button className="btn" onClick={() => setForm({ role: 'Commandant de bord' })}>+ Nouveau membre</button></div>
+      <div className="bar"><span className="spacer" /><button className="btn" onClick={() => setForm({ role: 'Commandant de bord' })}><Icon name="plus" size={16} />Nouveau membre</button></div>
       {alerts.length > 0 && <div className="panel"><h2>À surveiller</h2><ul className="list">{alerts.map((a, i) => (
         <li key={i} className="click" tabIndex={0} onClick={() => setForm(data.crew.find(c => c.id === a.crewId))}>
           <span className={'when ' + (a.level === 'critical' ? 'crit' : 'warn')}>{a.date ? formatDate(a.date) : `${a.hours.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} h`}</span>
@@ -54,7 +55,7 @@ export default function Crew() {
               </tr>
             );
           })}</tbody></table></div>
-          <p className="sub" style={{ marginTop: 10 }}>Les heures sur 28 jours viennent des vols du Planning (temps de vol). Limite européenne : {FTL_LIMIT_28D} h de vol sur 28 jours consécutifs. Le total ajoute les vols effectués aux heures saisies sur la fiche.</p>
+          <p className="sub" style={{ marginTop: 12 }}>Les heures sur 28 jours viennent des vols du Planning (temps de vol). Limite européenne : {FTL_LIMIT_28D} h de vol sur 28 jours consécutifs. Le total ajoute les vols effectués aux heures saisies sur la fiche.</p>
         </div>
       )}
       {form && <FormModal title={form.id ? 'Modifier le membre' : "Nouveau membre d'équipage"} fields={FIELDS} initial={form} onClose={() => setForm(null)}

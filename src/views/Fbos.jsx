@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Icon } from '../components/Icon.jsx';
 import { useApp } from '../App.jsx';
 import { SearchSelect } from '../components/SearchSelect.jsx';
 import { api } from '../lib/api.js';
@@ -32,10 +33,10 @@ function FboSheet({ fbo, onClose, onEdit }) {
   const { data, save } = useApp();
   const f = data.fbos.find(x => x.id === fbo.id) || fbo;
   const deals = data.deals.filter(d => d.depFboId === f.id || d.arrFboId === f.id);
-  const row = (label, value) => value ? <div style={{ display: 'grid', gridTemplateColumns: '150px minmax(0,1fr)', gap: 12, padding: '6px 0', borderTop: '1px solid var(--line)' }}><span className="sub">{label}</span><span>{value}</span></div> : null;
+  const row = (label, value) => value ? <div style={{ display: 'grid', gridTemplateColumns: '150px minmax(0,1fr)', gap: 12, padding: '8px 0', borderTop: '1px solid var(--line)' }}><span className="sub">{label}</span><span>{value}</span></div> : null;
   return (
     <Modal title={f.name} kicker={[f.airport, f.city, f.country].filter(Boolean).join(' · ')} onClose={onClose} className="wide">
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 10, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
         <Stars value={f.myRating} onChange={n => save('fbos', { id: f.id, myRating: n })} /><span className="sub">votre note</span>
         <span className="spacer" />
         {f.phone && <button className="btn ghost small" onClick={() => api.openExternal('tel:' + f.phone.replace(/[^+\d]/g, ''))}>Appeler {f.phone}</button>}
@@ -80,7 +81,7 @@ export default function Fbos() {
         <input className="search" placeholder="Ville, code OACI, réseau…" value={q} onChange={e => setQ(e.target.value)} />
         <SearchSelect compact width={180} label="Pays" all="Tous les pays" value={country} onChange={setCountry} options={countries.map(c => ({ value: c, label: c }))} />
         <span className="spacer" />
-        <button className="btn" onClick={() => setForm({ myRating: 0, sources: [] })}>+ Nouveau FBO</button>
+        <button className="btn" onClick={() => setForm({ myRating: 0, sources: [] })}><Icon name="plus" size={16} />Nouveau FBO</button>
       </div>
       {data.fbos.length === 0 ? <Empty title="Aucun FBO" text="Ajoutez les terminaux et salons privés que vous utilisez." /> : (
         <div className="panel"><div className="scroll"><table>
@@ -95,7 +96,7 @@ export default function Fbos() {
             </tr>
           ))}</tbody></table></div>
           {list.length === 0 && <p className="sub">Aucun FBO ne correspond à ces filtres.</p>}
-          <p className="sub" style={{ marginTop: 10 }}>Les tarifs ne sont indiqués que lorsque le FBO ou l'aéroport les publie, avec la source. Sinon, demandez un devis : les frais varient selon l'appareil, l'heure et les services. Choisissez le FBO de départ et d'arrivée dans chaque affaire du Pipeline.</p>
+          <p className="sub" style={{ marginTop: 12 }}>Les tarifs ne sont indiqués que lorsque le FBO ou l'aéroport les publie, avec la source. Sinon, demandez un devis : les frais varient selon l'appareil, l'heure et les services. Choisissez le FBO de départ et d'arrivée dans chaque affaire du Pipeline.</p>
         </div>
       )}
       {view && !form && <FboSheet fbo={view} onClose={() => setView(null)} onEdit={f => setForm(f)} />}

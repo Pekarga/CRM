@@ -2,7 +2,8 @@ import { useApp } from '../App.jsx';
 import { ACTIVITIES, WON_STAGE, monthKeys } from '../lib/domain.js';
 import { Head, HBar } from '../components/ui.jsx';
 
-const ACT_COLOR = { broker: 'var(--s0)', operator: 'var(--s1)', sale: 'var(--s2)' };
+// One accent per chart: the leading bar is red, the others stay grey.
+const lead = (v, max) => v > 0 && v === max ? 'var(--s1)' : 'var(--s4)';
 
 export default function Growth() {
   const { data, money, inCur, cur } = useApp();
@@ -29,10 +30,10 @@ export default function Growth() {
       ]} />
       <div className="grid">
         <section className="panel"><h2>Affaires conclues en {year}, par activité</h2>
-          {byAct.map(([a, v, n]) => <HBar key={a} label={ACTIVITIES[a].label} value={v} max={max} color={ACT_COLOR[a]} text={`${money(v, cur)} · ${n}`} />)}
+          {byAct.map(([a, v, n]) => <HBar key={a} label={ACTIVITIES[a].label} value={v} max={max} color={lead(v, max)} text={`${money(v, cur)} · ${n}`} />)}
           <p className="sub">Pour la vente d'appareils, c'est le montant de l'affaire saisi (prix ou commission, selon ce que vous enregistrez).</p></section>
         <section className="panel"><h2>Meilleurs clients <span className="sub">· affaires conclues</span></h2>
-          {clientTotals.length === 0 ? <p className="sub">Pas encore d'affaire conclue.</p> : clientTotals.map(([n, v]) => <HBar key={n} label={n} value={v} max={cmax} color="var(--s3)" text={money(v, cur)} />)}</section>
+          {clientTotals.length === 0 ? <p className="sub">Pas encore d'affaire conclue.</p> : clientTotals.map(([n, v]) => <HBar key={n} label={n} value={v} max={cmax} color={lead(v, cmax)} text={money(v, cur)} />)}</section>
       </div>
     </>
   );

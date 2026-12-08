@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Route } from '../components/Route.jsx';
+import { Icon } from '../components/Icon.jsx';
 import { useApp } from '../App.jsx';
 import { ACTIVITIES, CLIENT_TYPES, isOpen, invoiceStatus, formatDate } from '../lib/domain.js';
 import { Head, FormModal, Modal, Empty } from '../components/ui.jsx';
@@ -35,7 +37,7 @@ export default function Clients() {
         { value: data.clients.length, label: 'clients' },
         ...CLIENT_TYPES.map(t => ({ value: data.clients.filter(c => c.type === t).length, label: t.toLowerCase() + 's' }))
       ]} />
-      <div className="bar"><input className="search" placeholder="Rechercher un client" value={q} onChange={e => setQ(e.target.value)} /><span className="spacer" /><button className="btn" onClick={() => setForm({ type: 'Société' })}>+ Nouveau client</button></div>
+      <div className="bar"><input className="search" placeholder="Rechercher un client" value={q} onChange={e => setQ(e.target.value)} /><span className="spacer" /><button className="btn" onClick={() => setForm({ type: 'Société' })}><Icon name="plus" size={16} />Nouveau client</button></div>
       {data.clients.length === 0 ? <Empty title="Aucun client" text="Ajoutez votre premier client pour pouvoir créer des affaires, des vols et des factures." /> : (
         <div className="panel"><div className="scroll"><table>
           <thead><tr><th>Client</th><th>Type</th><th>Ville</th><th>Contact</th><th className="n">Affaires</th><th className="n">En cours</th></tr></thead>
@@ -47,11 +49,11 @@ export default function Clients() {
         <Modal title={sel.name} kicker={[sel.type, sel.city].filter(Boolean).join(' · ')} onClose={() => setView(null)} className="wide">
           <p>{[sel.contactName, sel.contactRole].filter(Boolean).join(', ')}{sel.phone && <> · {sel.phone}</>}{sel.email && <> · {sel.email}</>}</p>
           {sel.notes && <p className="sub">{sel.notes}</p>}
-          <h3 style={{ fontSize: 15, margin: '16px 0 6px' }}>Affaires</h3>
+          <h3 style={{ fontSize: 15, margin: '16px 0 8px' }}>Affaires</h3>
           <ul className="list">{data.deals.filter(d => d.clientId === sel.id).map(d => <li key={d.id} className="click" tabIndex={0} onClick={() => setDeal(d)}><span className="when">{formatDate(d.closeDate)}</span><div>{d.title}<div className="sub">{ACTIVITIES[d.activity].label} · {d.lost ? 'Perdue' : ACTIVITIES[d.activity].stages[d.stage]}</div></div><b>{money(d.amount, d.currency)}</b></li>)}</ul>
-          <h3 style={{ fontSize: 15, margin: '16px 0 6px' }}>Vols</h3>
-          <ul className="list">{data.flights.filter(f => f.clientId === sel.id).map(f => <li key={f.id}><span className="when">{formatDate(f.date)}</span><div>{f.from} → {f.to}<div className="sub">{f.status}</div></div><span /></li>)}</ul>
-          <h3 style={{ fontSize: 15, margin: '16px 0 6px' }}>Factures</h3>
+          <h3 style={{ fontSize: 15, margin: '16px 0 8px' }}>Vols</h3>
+          <ul className="list">{data.flights.filter(f => f.clientId === sel.id).map(f => <li key={f.id}><span className="when">{formatDate(f.date)}</span><div><Route from={f.from} to={f.to} /><div className="sub">{f.status}</div></div><span /></li>)}</ul>
+          <h3 style={{ fontSize: 15, margin: '16px 0 8px' }}>Factures</h3>
           <ul className="list">{data.invoices.filter(i => i.clientId === sel.id).map(i => <li key={i.id}><span className="when">{i.number.slice(-4)}</span><div>{i.label || 'Facture'}<div className="sub">{invoiceStatus(i)} · échéance {formatDate(i.dueDate)}</div></div><b>{money(i.amount, i.currency)}</b></li>)}</ul>
           <div className="acts"><button className="btn" onClick={() => setForm(sel)}>Modifier</button></div>
         </Modal>

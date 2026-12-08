@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon } from './Icon.jsx';
 import { useApp } from '../App.jsx';
 import { api } from '../lib/api.js';
 import { CURRENCIES, DEFAULT_QUOTE_LINES, quoteTotal, quoteLinesTotal, quoteRevenue, quoteVisas, quoteOptions, today, formatMoney } from '../lib/domain.js';
@@ -76,7 +77,7 @@ export function QuoteEditor({ initial, onClose }) {
                 <td style={{ width: 36 }}><button type="button" className="x" aria-label="Retirer la ligne" onClick={() => setQ(o => ({ ...o, lines: o.lines.filter((_, j) => j !== i) }))}>–</button></td>
               </tr>
             ))}
-            <tr><td><button type="button" className="btn ghost small" onClick={() => setQ(o => ({ ...o, lines: [...o.lines, { label: '', amount: '' }] }))}>+ Ajouter une ligne</button></td><td className="n"><b>{formatMoney(quoteLinesTotal(q), q.currency, { compact: false })}</b></td><td /></tr>
+            <tr><td><button type="button" className="btn ghost small" onClick={() => setQ(o => ({ ...o, lines: [...o.lines, { label: '', amount: '' }] }))}><Icon name="plus" size={16} />Ajouter une ligne</button></td><td className="n"><b>{formatMoney(quoteLinesTotal(q), q.currency, { compact: false })}</b></td><td /></tr>
           </tbody></table>
         </label>
         <CotationFields q={q} set={set} />
@@ -132,7 +133,7 @@ function ValidatedFields({ q, set }) {
             <td style={{ width: 36 }}>{legs.length > 1 && <button type="button" className="x" aria-label="Retirer l'étape" onClick={() => set('legs', legs.filter((_, j) => j !== i))}>–</button>}</td>
           </tr>
         ))}
-        <tr><td colSpan={5}><button type="button" className="btn ghost small" onClick={() => { const last = legs[legs.length - 1] || {}; set('legs', [...legs, { date: '', from: last.to || '', to: '', pax: last.pax ?? '' }]); }}>+ Ajouter une étape</button></td></tr>
+        <tr><td colSpan={5}><button type="button" className="btn ghost small" onClick={() => { const last = legs[legs.length - 1] || {}; set('legs', [...legs, { date: '', from: last.to || '', to: '', pax: last.pax ?? '' }]); }}><Icon name="plus" size={16} />Ajouter une étape</button></td></tr>
       </tbody></table>
       <b className="vq-t">Services inclus</b>
       <table className="lines"><tbody>
@@ -143,7 +144,7 @@ function ValidatedFields({ q, set }) {
             <td style={{ width: 36 }}><button type="button" className="x" aria-label="Retirer le service" onClick={() => set('services', services.filter((_, j) => j !== i))}>–</button></td>
           </tr>
         ))}
-        <tr><td colSpan={3}><button type="button" className="btn ghost small" onClick={() => set('services', [...services, { fr: '', en: '' }])}>+ Ajouter un service</button></td></tr>
+        <tr><td colSpan={3}><button type="button" className="btn ghost small" onClick={() => set('services', [...services, { fr: '', en: '' }])}><Icon name="plus" size={16} />Ajouter un service</button></td></tr>
       </tbody></table>
       <p className="sub" style={{ margin: '4px 0 0' }}>Le PDF imprime le prix tout compris, les visas et options comme services inclus, puis le contrat d'affrètement et la page marchandises dangereuses.</p>
     </div>
@@ -172,7 +173,7 @@ function CotationFields({ q, set }) {
             <td style={{ width: 36 }}><button type="button" className="x" aria-label="Retirer le visa" onClick={() => set('visas', visas.filter((_, j) => j !== i))}>–</button></td>
           </tr>
         ))}
-        <tr><td colSpan={2}><button type="button" className="btn ghost small" onClick={() => set('visas', [...visas, { country: '', en: '', cost: '' }])}>+ Ajouter un visa</button></td><td className="n"><b>{m(sum(visas))}</b></td><td /></tr>
+        <tr><td colSpan={2}><button type="button" className="btn ghost small" onClick={() => set('visas', [...visas, { country: '', en: '', cost: '' }])}><Icon name="plus" size={16} />Ajouter un visa</button></td><td className="n"><b>{m(sum(visas))}</b></td><td /></tr>
       </tbody></table>
       <b className="vq-t">Options</b>
       <table className="lines"><tbody>
@@ -184,7 +185,7 @@ function CotationFields({ q, set }) {
             <td style={{ width: 36 }}><button type="button" className="x" aria-label="Retirer l'option" onClick={() => set('options', options.filter((_, j) => j !== i))}>–</button></td>
           </tr>
         ))}
-        <tr><td colSpan={2}><button type="button" className="btn ghost small" onClick={() => set('options', [...options, { label: '', en: '', cost: '' }])}>+ Ajouter une option</button></td><td className="n"><b>{m(sum(options))}</b></td><td /></tr>
+        <tr><td colSpan={2}><button type="button" className="btn ghost small" onClick={() => set('options', [...options, { label: '', en: '', cost: '' }])}><Icon name="plus" size={16} />Ajouter une option</button></td><td className="n"><b>{m(sum(options))}</b></td><td /></tr>
       </tbody></table>
       <div className="vq-opt">
         <label>Commission ({q.currency}), incluse dans le prix, non détaillée pour le client<input type="number" step="any" value={q.commission ?? ''} onChange={e => set('commission', e.target.value)} placeholder="0" /></label>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from '../components/Icon.jsx';
 import { useApp } from '../App.jsx';
 import { CURRENCIES, invoiceStatus, invoiceAgeBucket, monthKeys, monthLabel, quoteTotal, quoteRevenue, invoiceCommission, niceStep, formatDate, today, addDays } from '../lib/domain.js';
 import { Head, HBar, FormModal } from '../components/ui.jsx';
@@ -17,7 +18,8 @@ function CashChart({ months, collected, invoiced, cur, money }) {
   }, []);
   const { w: W, h: H } = size, l = 64, r = 14, t = 12, b = 26;
   // Round axis steps (1, 2, 2.5 or 5 × 10^n) so the labels read 0 / 20 000 / 40 000 rather than 30 397.
-  const step = niceStep(Math.max(1, ...collected, ...invoiced) * 1.05 / 3), mx = step * 3;
+  // A floor of 1 000 keeps an empty chart on whole steps (0 / 500 / 1 000) instead of repeated rounded labels.
+  const step = niceStep(Math.max(1000, ...collected, ...invoiced) * 1.05 / 3), mx = step * 3;
   const X = i => l + i * (W - l - r) / (months.length - 1), Y = v => t + (H - t - b) * (1 - v / mx);
   const path = a => a.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
   const ticks = [0, step, 2 * step, 3 * step];
@@ -25,9 +27,9 @@ function CashChart({ months, collected, invoiced, cur, money }) {
     <div className="fig" ref={ref}><svg>
       {ticks.map(v => <g key={v}><line x1={l} x2={W - r} y1={Y(v)} y2={Y(v)} stroke="var(--line)" /><text x={l - 6} y={Y(v) + 4} textAnchor="end">{money(v, cur)}</text></g>)}
       {months.map((m, i) => <text key={m} x={X(i)} y={H - 6} textAnchor="middle">{monthLabel(m)}</text>)}
-      <path d={`${path(collected)}L${X(months.length - 1)} ${Y(0)}L${X(0)} ${Y(0)}Z`} fill="var(--s1)" opacity=".12" />
-      <path d={path(invoiced)} fill="none" stroke="var(--ink)" strokeWidth="1.5" strokeDasharray="5 4" />
-      <path d={path(collected)} fill="none" stroke="var(--s1)" strokeWidth="2.5" />
+      <path d={`${path(collected)}L${X(months.length - 1)} ${Y(0)}L${X(0)} ${Y(0)}Z`} fill="var(--s1)" opacity=".08" />
+      <path d={path(invoiced)} fill="none" stroke="var(--s3)" strokeWidth="1.5" strokeDasharray="4 4" />
+      <path d={path(collected)} fill="none" stroke="var(--s1)" strokeWidth="2" strokeLinejoin="round" />
     </svg></div>
   );
 }
@@ -79,7 +81,7 @@ export default function Finance() {
       <div className="panel">
         <div className="bar"><h2 style={{ margin: 0 }}>Devis</h2>
           <div className="seg">{QF.map(([v, l]) => <button key={l} aria-pressed={v === qf} onClick={() => setQf(v)}>{l} ({byStatus(v).length})</button>)}</div>
-          <span className="spacer" /><button className="btn" disabled={!data.clients.length} onClick={() => setQuote({ date: today(), validityDays: 7, currency: data.settings.displayCurrency, status: 'Devis', lines: [{ label: '', amount: '' }] })}>+ Nouveau devis</button></div>
+          <span className="spacer" /><button className="btn" disabled={!data.clients.length} onClick={() => setQuote({ date: today(), validityDays: 7, currency: data.settings.displayCurrency, status: 'Devis', lines: [{ label: '', amount: '' }] })}><Icon name="plus" size={16} />Nouveau devis</button></div>
         <div className="scroll"><table>
           <thead><tr><th>N°</th><th>Client</th><th>Trajet</th><th>Date du vol</th><th className="n">Prix tout compris</th><th className="n">Commission</th><th>Statut</th><th /></tr></thead>
           <tbody>{quotes.map(q => {
@@ -108,7 +110,7 @@ export default function Finance() {
       <div className="panel">
         <div className="bar"><h2 style={{ margin: 0 }}>Factures</h2>
           <div className="seg">{['Toutes', 'Payée', 'À venir', 'En retard'].map(s => <button key={s} aria-pressed={s === filter} onClick={() => setFilter(s)}>{s}</button>)}</div>
-          <span className="spacer" /><button className="btn" disabled={!data.clients.length} onClick={async () => setInv({ number: '', currency: data.settings.displayCurrency, issueDate: today(), dueDate: addDays(today(), 30) })}>+ Nouvelle facture</button></div>
+          <span className="spacer" /><button className="btn" disabled={!data.clients.length} onClick={async () => setInv({ number: '', currency: data.settings.displayCurrency, issueDate: today(), dueDate: addDays(today(), 30) })}><Icon name="plus" size={16} />Nouvelle facture</button></div>
         <div className="scroll"><table>
           <thead><tr><th>N°</th><th>Client</th><th>Objet</th><th>Échéance</th><th className="n">Montant facturé</th><th className="n">Commission</th><th>Statut</th><th /></tr></thead>
           <tbody>{list.map(i => (

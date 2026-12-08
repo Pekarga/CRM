@@ -1,0 +1,24 @@
+# One Sky CRM (version web) : réglages pour Hostinger (LiteSpeed / Apache).
+Options -Indexes
+DirectoryIndex index.html
+
+# Toujours en HTTPS : le mot de passe et les données clients ne passent jamais en clair.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+  # Dossier de données de secours (si le dossier hors public_html n'a pas pu être créé).
+  RewriteRule ^data(/|$) - [F,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "same-origin"
+  Header always set Strict-Transport-Security "max-age=31536000"
+</IfModule>
+
+<FilesMatch "\.(json|lock|tmp|md)$">
+  Require all denied
+</FilesMatch>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../App.jsx';
-import { api, isDesktop } from '../lib/api.js';
+import { api, isDesktop, isWeb, canBackup } from '../lib/api.js';
 import { XOF_PER_EUR, ACTIVITIES } from '../lib/domain.js';
 import { Head, ConfirmButton } from '../components/ui.jsx';
 import { buildSample } from '../lib/sample.js';
@@ -43,11 +43,13 @@ export default function Settings() {
           })}</div>
         </section>
         <section className="panel"><h2>Données et sauvegardes</h2>
-          <p className="sub">Vos données restent sur cet ordinateur. Une copie datée est gardée chaque jour (14 derniers jours) dans le dossier des données.</p>
+          <p className="sub">{isWeb
+            ? "Vos données sont sur votre hébergement, hors de portée sans mot de passe. Une copie datée est gardée chaque jour (14 derniers jours) sur le serveur. Exportez aussi une sauvegarde de temps en temps."
+            : 'Vos données restent sur cet ordinateur. Une copie datée est gardée chaque jour (14 derniers jours) dans le dossier des données.'}</p>
           <div className="acts">
-            <button className="btn ghost" disabled={!isDesktop} onClick={async () => { const p = await api.exportData(); if (p) notify('Sauvegarde exportée : ' + p); }}>Exporter une sauvegarde</button>
-            <button className="btn ghost" disabled={!isDesktop} onClick={async () => { const d = await api.importData(); if (d) { await reload(); notify('Sauvegarde restaurée.'); } }}>Restaurer une sauvegarde</button>
-            <button className="btn ghost" disabled={!isDesktop} onClick={() => api.openDataFolder()}>Ouvrir le dossier des données</button>
+            <button className="btn ghost" disabled={!canBackup} onClick={async () => { const p = await api.exportData(); if (p) notify('Sauvegarde exportée : ' + p); }}>Exporter une sauvegarde</button>
+            <button className="btn ghost" disabled={!canBackup} onClick={async () => { try { const d = await api.importData(); if (d) { await reload(); notify('Sauvegarde restaurée.'); } } catch (e) { notify('Erreur : ' + e.message); } }}>Restaurer une sauvegarde</button>
+            {!isWeb && <button className="btn ghost" disabled={!isDesktop} onClick={() => api.openDataFolder()}>Ouvrir le dossier des données</button>}
           </div>
           <div className="acts">
             <button className="btn ghost" onClick={async () => { await replaceAll({ ...buildSample(data.settings, data.operators), opAircraft: data.opAircraft, fbos: data.fbos }); notify("Données d'exemple chargées."); }}>Charger les données d'exemple</button>
@@ -55,7 +57,32 @@ export default function Settings() {
           </div>
           <p className="sub">Charger l'exemple ou tout effacer remplace les données actuelles, sauf l'annuaire des opérateurs. Exportez une sauvegarde avant.</p>
         </section>
+        {isWeb && <WebAccount notify={notify} />}
       </div>
     </>
+  );
+}
+
+// Web version: change the password (signs out other open sessions) and sign out.
+function WebAccount({ notify }) {
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const change = async () => {
+    if (next.length < 10) return notify('Le nouveau mot de passe doit faire au moins 10 caractères.');
+    try { await api.changePassword(current, next); setCurrent(''); setNext(''); notify('Mot de passe changé.'); }
+    catch (e) { notify('Erreur : ' + e.message); }
+  };
+  return (
+    <section className="panel"><h2>Accès en ligne</h2>
+      <div className="form">
+        <label>Mot de passe actuel<input type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} /></label>
+        <label>Nouveau mot de passe<input type="password" autoComplete="new-password" value={next} onChange={e => setNext(e.target.value)} /></label>
+      </div>
+      <p className="sub">Changer le mot de passe déconnecte les autres navigateurs ouverts.</p>
+      <div className="acts">
+        <button className="btn" disabled={!current || !next} onClick={change}>Changer le mot de passe</button>
+        <button className="btn ghost" onClick={async () => { await api.logout(); window.dispatchEvent(new Event('onesky-logout')); }}>Se déconnecter</button>
+      </div>
+    </section>
   );
 }

@@ -1,4 +1,4 @@
-import { formatMoney, formatDate, quoteTotal, quoteVisas, quoteOptions, addDays } from './domain.js';
+import { formatMoney, formatDate, quoteTotal, quoteVisas, quoteOptions, addDays, quoteCivility, addressee, withCivility } from './domain.js';
 import { LOGO_DATA_URL } from '../assets/logo-data.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12,6 +12,14 @@ export function printedLines(q) {
   for (const v of quoteVisas(q)) if (v.country || Number(v.cost)) lines.push({ label: `Assistance visa – ${v.country || ''}`, amount: Number(v.cost) || 0 });
   for (const o of quoteOptions(q)) if (o.label || Number(o.cost)) lines.push({ label: o.label || 'Option', amount: Number(o.cost) || 0 });
   return lines;
+}
+
+// « M. Laurent Dubreuil », or the company then « M. Contact » on the next line.
+function clientBlock(q, client) {
+  const civ = quoteCivility(q, client), who = addressee(client);
+  if (!client) return '<b></b>';
+  if (who === client.name) return `<b>${esc(withCivility(client.name, civ))}</b>`;
+  return `<b>${esc(client.name)}</b><br>${esc(withCivility(who, civ))}`;
 }
 
 // Self-contained A4 page; the main process turns it into a PDF.
@@ -34,7 +42,7 @@ export function quoteHtml(q, { client, company }) {
   <div class="top"><div><h1>Devis</h1><div class="muted">N° ${esc(q.number)} · émis le ${esc(formatDate(q.date, true))} · valable jusqu'au ${esc(formatDate(addDays(q.date, Number(q.validityDays) || 7), true))}</div></div>
   <div class="co"><img src="${LOGO_DATA_URL}" alt="One Sky"><b>${esc(company.name)}</b><div class="muted">${esc(company.address)}<br>${esc(company.phone)} ${esc(company.email)}</div></div></div>
   <div class="meta">
-   <div><span>Client</span><b>${esc(client?.name)}</b>${client?.contactName ? `<br>${esc(client.contactName)}` : ''}${client?.city ? `<br>${esc(client.city)}` : ''}</div>
+   <div><span>Client</span>${clientBlock(q, client)}${client?.city ? `<br>${esc(client.city)}` : ''}</div>
    <div><span>Vol</span><b>${esc(q.route)}</b></div>
    <div><span>Date prévue</span>${esc(formatDate(q.flightDate, true))}</div>
    <div><span>Appareil · passagers</span>${esc(q.aircraftLabel)}${q.passengers ? ` · ${esc(q.passengers)} pax` : ''}</div>

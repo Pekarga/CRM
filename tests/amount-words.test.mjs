@@ -59,3 +59,24 @@ test('devis client : commission fondue dans la 1re ligne, visas et options list�
   assert.equal(l.reduce((s, x) => s + x.amount, 0), quoteTotal(q));
   assert.equal(l[2].label, 'Assistance visa – Bénin');
 });
+
+test('civilité reportée sur la cotation et le devis PDF', async () => {
+  const v = await import('../src/lib/quoteValidatedPdf.js');
+  const { quoteHtml } = await import('../src/lib/quotePdf.js');
+  const q = { date: '2026-12-03', currency: 'EUR', lines: [{ label: 'Vol', amount: 1000 }], legs: [{ date: '2026-12-11', from: 'LFPB', to: 'KTEB', pax: 6 }] };
+  const person = { name: 'Laurent Dubreuil', type: 'Particulier', civility: 'M' };
+  let html = v.validatedQuoteHtml(q, { client: person, company: { name: 'One Sky' } });
+  assert.match(html, /Client : M\. LAURENT DUBREUIL/);
+  assert.match(html, /Cher Monsieur,/);
+  assert.match(html, /Dear Sir,/);
+  html = v.validatedQuoteHtml({ ...q, civility: 'SE' }, { client: { name: 'Ministère', type: 'Société', contactName: 'Jean Kaboré' }, company: { name: 'One Sky' } });
+  assert.match(html, /Client : MINISTÈRE/);
+  assert.match(html, /À l’attention de S\.E\. Jean Kaboré/);
+  assert.match(html, /Attn: H\.E\. Jean Kaboré/);
+  assert.match(html, /Your Excellency,/);
+  html = v.validatedQuoteHtml(q, { client: { name: 'Sans civilité' }, company: { name: 'One Sky' } });
+  assert.match(html, /Client : SANS CIVILITÉ/);
+  assert.match(html, /Madame, Monsieur,/);
+  html = quoteHtml({ ...q, number: 'D-1' }, { client: { name: 'Awa Diallo', type: 'Particulier', civility: 'Mme' }, company: { name: 'One Sky' } });
+  assert.match(html, /<b>Mme Awa Diallo<\/b>/);
+});

@@ -1,6 +1,6 @@
 // PDF of a validated quote (« Validé »), on ABDEL's model « Cotation de vol charter » in French
 // and English: quotation, acceptance and signatures, aircraft charter agreement, dangerous goods.
-import { quoteTotal, quoteVisas, quoteOptions } from './domain.js';
+import { quoteTotal, quoteVisas, quoteOptions, civility, quoteCivility, addressee, withCivility } from './domain.js';
 import { countryEn } from './countries.js';
 import { LOGO_DATA_URL } from '../assets/logo-data.js';
 import { findAirport } from './search.js';
@@ -54,7 +54,14 @@ export function quoteServices(q) {
 }
 
 export function salutation(s) {
-  return s === 'Mme' ? ['Chère Madame,', 'Dear Madam,'] : s === 'M' ? ['Cher Monsieur,', 'Dear Sir,'] : ['Madame, Monsieur,', 'Dear Sir or Madam,'];
+  return civility(s)?.dear || ['Madame, Monsieur,', 'Dear Sir or Madam,'];
+}
+
+// « Client : M. LAURENT DUBREUIL », or « Client : SOCIÉTÉ » then « À l'attention de M. … ».
+export function clientLine(q, client) {
+  const civ = quoteCivility(q, client), who = addressee(client), name = client?.name || '';
+  if (!client || who === name) return `Client : ${esc(withCivility(name, civ).toUpperCase())}`;
+  return `Client : ${esc(name.toUpperCase())}<div style="font-weight:400;margin-top:2pt">À l’attention de ${esc(withCivility(who, civ))} <span class="en">/ Attn: ${esc(withCivility(who, civ, 'en'))}</span></div>`;
 }
 
 const bi = (fr, en, cls = '') => `<div class="${cls}">${fr}</div><div class="en ${cls}">${en}</div>`;
@@ -143,7 +150,7 @@ export function validatedQuoteHtml(q, { client, company: co, quotes = [] }) {
   const total = quoteTotal(q);
   const legal = company.legalName || company.name || '';
   const ref = quoteRef(q, quotes, company.refPrefix || 'OSMW');
-  const [salFr, salEn] = salutation(q.salutation);
+  const [salFr, salEn] = salutation(quoteCivility(q, client));
   const legs = (q.legs && q.legs.length ? q.legs : [{ date: q.flightDate, from: String(q.route || '').split(' – ')[0], to: String(q.route || '').split(' – ')[1] || '', pax: q.passengers }]);
   const services = quoteServices(q);
   const addr = String(company.address || '').split(/,\s*/);
@@ -152,7 +159,7 @@ export function validatedQuoteHtml(q, { client, company: co, quotes = [] }) {
   const page1 = `<section class="page">
     <div class="head"><div class="co"><b>${esc(legal.toUpperCase())}</b><br>${addrLines.filter(Boolean).map(esc).join('<br>')}${company.phone ? `<br>Tél. : ${esc(company.phone)}` : ''}${company.email ? `<br>Email : ${esc(company.email)}` : ''}</div>
       <div class="ti"><h1>COTATION DE VOL CHARTER</h1><div class="en">CHARTER FLIGHT QUOTATION</div><b>Réf. / Ref : ${esc(ref)}</b><br><b>Date : ${esc(dateUpper(q.date))}</b></div></div>
-    <div class="client" style="border-bottom:.8pt solid #16181d">Client : ${esc((client?.name || '').toUpperCase())}</div>
+    <div class="client" style="border-bottom:.8pt solid #16181d">${clientLine(q, client)}</div>
     ${bi(esc(salFr), esc(salEn))}
     <p style="margin-top:6pt">${esc(`Nous vous remercions de votre demande. ${legal.toUpperCase()} a le plaisir de vous présenter son offre.`)}<br><span class="en">${esc(`Thank you for your inquiry. ${legal.toUpperCase()} is pleased to present you the offer.`)}</span></p>
     <table class="ac"><thead><tr><th>Immatriculation<div class="en">Registration</div></th><th>Type d’appareil<div class="en">Aircraft type</div></th><th style="width:20%">Capacité<div class="en">Capacity</div></th></tr></thead>

@@ -55,3 +55,21 @@ test('pas d\'axe arrondi pour les graphiques', () => {
   assert.equal(niceStep(3), 5);
   assert.equal(niceStep(1), 1);
 });
+
+test('civilité du client', async () => {
+  const { CIVILITIES, quoteCivility, addressee, withCivility } = await import('../src/lib/domain.js');
+  assert.ok(CIVILITIES.some(c => c.value === 'M') && CIVILITIES.some(c => c.value === 'Mme'));
+  assert.equal(withCivility('Laurent Dubreuil', 'M'), 'M. Laurent Dubreuil');
+  assert.equal(withCivility('Laurent Dubreuil', 'M', 'en'), 'Mr Laurent Dubreuil');
+  assert.equal(withCivility('Laurent Dubreuil', ''), 'Laurent Dubreuil');
+  assert.equal(withCivility('Laurent Dubreuil', undefined), 'Laurent Dubreuil');
+  const person = { name: 'Laurent Dubreuil', type: 'Particulier', civility: 'M' };
+  const company = { name: 'Sahel Mining', type: 'Société', contactName: 'Awa Diallo', civility: 'Mme' };
+  assert.equal(addressee(person), 'Laurent Dubreuil');
+  assert.equal(addressee(company), 'Awa Diallo');
+  assert.equal(addressee({ name: 'X SA', type: 'Société' }), 'X SA');
+  assert.equal(quoteCivility({}, person), 'M');
+  assert.equal(quoteCivility({ civility: 'Dr' }, person), 'Dr');
+  assert.equal(quoteCivility({ salutation: 'Mme' }, {}), 'Mme');
+  assert.equal(quoteCivility({}, { name: 'Ancien client' }), '');
+});

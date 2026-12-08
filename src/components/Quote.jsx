@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Icon } from './Icon.jsx';
 import { useApp } from '../App.jsx';
 import { api } from '../lib/api.js';
-import { CURRENCIES, DEFAULT_QUOTE_LINES, quoteTotal, quoteLinesTotal, quoteRevenue, quoteVisas, quoteOptions, today, formatMoney } from '../lib/domain.js';
+import { CURRENCIES, DEFAULT_QUOTE_LINES, quoteTotal, quoteLinesTotal, quoteRevenue, quoteVisas, quoteOptions, today, formatMoney, CIVILITIES, quoteCivility } from '../lib/domain.js';
 import { countries, countryEn } from '../lib/countries.js';
 import { quoteHtml } from '../lib/quotePdf.js';
 import { validatedQuoteHtml, pdfDecor, quoteRef, withModelCompany } from '../lib/quoteValidatedPdf.js';
@@ -45,11 +45,15 @@ export function QuoteEditor({ initial, onClose }) {
   const [q, setQ] = useState(() => ({ lines: [], ...initial }));
   const set = (k, v) => setQ(o => ({ ...o, [k]: v }));
   const setLine = (i, k, v) => setQ(o => ({ ...o, lines: o.lines.map((l, j) => j === i ? { ...l, [k]: v } : l) }));
+  const client = data.clients.find(c => c.id === q.clientId);
 
   const persist = async () => {
     let item = { ...q, ...(isValidated(q) ? validatedDefaults(q, data) : {}), lines: q.lines.filter(l => l.label || l.amount).map(l => ({ label: l.label, amount: Number(l.amount) || 0 })) };
     if (!item.number) item.number = await api.nextNumber('quote');
     if (!item.id) item.id = crypto.randomUUID();
+    // The civilité chosen here becomes the client's, so the next quotes start with it.
+    const client = data.clients.find(c => c.id === item.clientId);
+    if (client && item.civility && client.civility !== item.civility) await save('clients', { id: client.id, civility: item.civility });
     const next = await save('quotes', item);
     setQ(item);
     return { item, next };
@@ -58,7 +62,11 @@ export function QuoteEditor({ initial, onClose }) {
   return (
     <Modal title={q.number ? `Devis ${q.number}` : 'Nouveau devis'} onClose={onClose} className="wide">
       <div className="form">
-        <label>Client *<select value={q.clientId || ''} onChange={e => set('clientId', e.target.value)}><option value="">—</option>{data.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label>Client *
+          <span className="civ-row">
+            <select className="civ" aria-label="Civilité du client" value={quoteCivility(q, client)} onChange={e => set('civility', e.target.value)}><option value="">Civilité</option>{CIVILITIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select>
+            <select value={q.clientId || ''} onChange={e => setQ(o => ({ ...o, clientId: e.target.value, civility: '', salutation: '' }))}><option value="">—</option>{data.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+          </span></label>
         <label>Trajet<input value={q.route || ''} onChange={e => set('route', e.target.value)} /></label>
         <label>Date du vol<input type="date" value={q.flightDate || ''} onChange={e => set('flightDate', e.target.value)} /></label>
         <label>Appareil<input list="ac-list" value={q.aircraftLabel || ''} onChange={e => set('aircraftLabel', e.target.value)} placeholder="ex. Citation XLS+ ou équivalent" /></label>
@@ -117,7 +125,6 @@ function ValidatedFields({ q, set }) {
     <div className="full vq">
       <h3>Cotation validée (PDF FR-EN)</h3>
       <div className="vq-grid">
-        <label>Civilité<select value={q.salutation || ''} onChange={e => set('salutation', e.target.value)}><option value="">Madame, Monsieur</option><option value="M">Monsieur</option><option value="Mme">Madame</option></select></label>
         <label>Immatriculation<input value={q.registration || ''} onChange={e => set('registration', e.target.value)} placeholder="ex. CN-TMW" /></label>
         <label>Capacité (pax)<input type="number" min="1" value={q.capacity || ''} onChange={e => set('capacity', e.target.value)} /></label>
         <label>Émise par<input value={q.issuedBy || ''} onChange={e => set('issuedBy', e.target.value)} placeholder="Nom de la personne" /></label>

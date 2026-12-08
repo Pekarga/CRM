@@ -17,6 +17,38 @@ export const CURRENCIES = {
 export const XOF_PER_EUR = 655.957;
 
 export const CLIENT_TYPES = ['Société', 'Particulier', 'Broker partenaire'];
+
+// Civilité of the person a quote is addressed to (ABDEL 2026-12-08). Stored as `value` on the
+// client (client.civility) and on the quote (quote.civility). 'M' and 'Mme' match the older
+// quote.salutation values, so quotes made before keep their greeting.
+export const CIVILITIES = [
+  { value: 'M', label: 'M.', long: 'Monsieur', en: 'Mr', dear: ['Cher Monsieur,', 'Dear Sir,'] },
+  { value: 'Mme', label: 'Mme', long: 'Madame', en: 'Mrs', dear: ['Chère Madame,', 'Dear Madam,'] },
+  { value: 'Mlle', label: 'Mlle', long: 'Mademoiselle', en: 'Ms', dear: ['Chère Mademoiselle,', 'Dear Madam,'] },
+  { value: 'Dr', label: 'Dr', long: 'Docteur', en: 'Dr', dear: ['Cher Docteur,', 'Dear Doctor,'] },
+  { value: 'Me', label: 'Me', long: 'Maître', en: 'Counsel', dear: ['Cher Maître,', 'Dear Counsel,'] },
+  { value: 'SE', label: 'S.E.', long: 'Son Excellence', en: 'H.E.', dear: ['Excellence,', 'Your Excellency,'] }
+];
+export const civility = v => CIVILITIES.find(c => c.value === v) || null;
+
+// The civilité in force for a quote: the one chosen on the quote, else the client's.
+export function quoteCivility(q, client) {
+  return civility(q?.civility) ? q.civility : civility(q?.salutation) ? q.salutation : civility(client?.civility) ? client.civility : '';
+}
+
+// The person the civilité goes with: the client himself for a private person, otherwise the
+// main contact of the company (the company name when no contact is known).
+export function addressee(client) {
+  if (!client) return '';
+  return client.type === 'Particulier' || !String(client.contactName || '').trim() ? client.name || '' : client.contactName;
+}
+
+// « M. Laurent Dubreuil » (lang 'en': « Mr Laurent Dubreuil »). No civilité: the name alone.
+export function withCivility(name, value, lang = 'fr') {
+  const c = civility(value), n = String(name || '').trim();
+  if (!c) return n;
+  return [lang === 'en' ? c.en : c.label, n].filter(Boolean).join(' ');
+}
 export const AIRCRAFT_STATUS = ['Exploité', 'Partenaire', 'À vendre', 'Vendu'];
 export const CREW_ROLES = ['Commandant de bord', 'Copilote', 'Personnel de cabine'];
 export const FLIGHT_STATUS = ['Planifié', 'Effectué', 'Annulé'];

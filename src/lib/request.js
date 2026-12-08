@@ -4,7 +4,7 @@
 const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const digits = s => String(s || '').replace(/[^\d]/g, '');
 
-export const EMPTY_REQUEST = { trip: 'oneway', from: '', to: '', date: '', returnDate: '', legs: [], pax: '1', wifi: false, lav: false, catering: false, name: '', email: '', phone: '', details: '' };
+export const EMPTY_REQUEST = { trip: 'oneway', from: '', to: '', date: '', returnDate: '', legs: [], pax: '1', wifi: false, lav: false, catering: false, civility: '', name: '', email: '', phone: '', details: '' };
 
 // Error messages keyed by field; empty object when the request can be saved.
 export function validateRequest(f) {
@@ -101,8 +101,8 @@ export function buildRequest(f, clients, { dep, arr, currency = 'EUR', id = () =
   const found = findClient(clients, f);
   const email = String(f.email).trim(), phone = String(f.phone).trim();
   const client = found
-    ? { id: found.id, ...(!found.email && email ? { email } : {}), ...(!found.phone && phone ? { phone } : {}) }
-    : { id: id(), name: String(f.name).trim(), type: 'Particulier', email, phone };
+    ? { id: found.id, ...(!found.email && email ? { email } : {}), ...(!found.phone && phone ? { phone } : {}), ...(f.civility && found.civility !== f.civility ? { civility: f.civility } : {}) }
+    : { id: id(), name: String(f.name).trim(), type: 'Particulier', email, phone, ...(f.civility ? { civility: f.civility } : {}) };
   const lines = [
     f.trip === 'return' ? `Aller-retour${f.returnDate ? ', retour le ' + dmy(f.returnDate) : ''}.`
       : f.trip === 'multi' ? 'Multi-destinations :\n' + legLines(f).map(l => '- ' + l).join('\n') : 'Aller simple.',

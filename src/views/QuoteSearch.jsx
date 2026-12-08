@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '../components/Icon.jsx';
 import { useApp } from '../App.jsx';
 import { api } from '../lib/api.js';
-import { today, formatDate, DEFAULT_QUOTE_LINES } from '../lib/domain.js';
+import { today, formatDate, DEFAULT_QUOTE_LINES, CIVILITIES } from '../lib/domain.js';
 import { matchAircraft, suggestAirports, airportLabel, RANGE_MARGIN, filterResults, filterChoices, NO_FILTERS } from '../lib/search.js';
 import { EMPTY_REQUEST, validateRequest, buildRequest, findClient, legLines, legFrom, allLegs, legPax, maxPax } from '../lib/request.js';
 import { ModelCard } from './Fleet.jsx';
@@ -144,7 +144,7 @@ export default function QuoteSearch() {
         </div>
         <h3 className="rf-sec">Client</h3>
         <div className="rf-grid rf-3">
-          <label className="rf-field"><span>Nom complet <Req /></span><input list="qs-clients" value={f.name} onChange={e => set('name', e.target.value)} placeholder="Nom du client" aria-invalid={!!errors.name} />
+          <label className="rf-field"><span>Nom complet <Req /></span><span className="civ-row"><select className="civ" aria-label="Civilité du client" value={f.civility || known?.civility || ''} onChange={e => set('civility', e.target.value)}><option value="">Civilité</option>{CIVILITIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select><input list="qs-clients" value={f.name} onChange={e => set('name', e.target.value)} placeholder="Nom du client" aria-invalid={!!errors.name} /></span>
             <datalist id="qs-clients">{data.clients.map(c => <option key={c.id} value={c.name} />)}</datalist>
             {errors.name && <span className="rf-err">{errors.name}</span>}</label>
           <label className="rf-field"><span>E-mail</span><input type="email" value={f.email} onChange={e => set('email', e.target.value)} placeholder="client@exemple.com" aria-invalid={!!(errors.email || errors.contact)} />{errors.email && <span className="rf-err">{errors.email}</span>}</label>

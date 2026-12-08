@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon } from '../components/Icon.jsx';
 import { useApp } from '../App.jsx';
 import { ACTIVITIES, WON_STAGE, CURRENCIES, dealProbability, isOpen, formatDate, today, convert, formatMoney } from '../lib/domain.js';
 import { api } from '../lib/api.js';
@@ -7,7 +8,8 @@ import { Head, Modal, FormModal } from '../components/ui.jsx';
 import { QuoteEditor, quoteFromDeal } from '../components/Quote.jsx';
 import QuoteSearch from './QuoteSearch.jsx';
 
-export const STAGE_COLORS = [['var(--s0)', '#1c1b19'], ['var(--s1)', '#fff'], ['var(--s2)', '#fff'], ['var(--s3)', '#fff'], ['var(--s4)', '#1c1b19']];
+// Stage dots: grey steps as a request matures, red once the flight is confirmed, ink once flown.
+export const STAGE_COLORS = [['var(--s0)'], ['var(--s4)'], ['var(--s3)'], ['var(--s1)'], ['var(--ink)']];
 
 export function dealFields(data) {
   return [
@@ -77,38 +79,38 @@ export function DealSheet({ deal, onClose }) {
 
   return (
     <Modal title={d.title} kicker={`${act.label} · ${client?.name || 'client inconnu'}`} onClose={onClose} className="deal">
-      <div className="big">{native(d.amount, d.currency)}{d.currency !== cur && <span style={{ fontSize: 15, opacity: .7, marginLeft: 10 }}>≈ {money(d.amount, d.currency)}</span>}</div>
+      <div className="big">{native(d.amount, d.currency)}{d.currency !== cur && <span className="alt">≈ {money(d.amount, d.currency)}</span>}</div>
       <div className="steps">{act.stages.map((s, i) => <div key={s} className={i <= d.stage ? 'on' : ''}>{s}</div>)}</div>
-      {d.lost && <p className="warn" style={{ color: '#fff' }}>Affaire marquée perdue.</p>}
+      {d.lost && <p className="warn">Affaire marquée perdue</p>}
       <div className="facts">
         <div>{d.stage === WON_STAGE ? 'Conclue le' : 'Échéance'}<b>{formatDate(d.closeDate, true)}</b></div>
         <div>Probabilité<b>{p} %</b></div>
         <div>Pondéré<b>{native(d.amount * p / 100, d.currency)}</b></div>
       </div>
-      {d.note && <p style={{ margin: '14px 0 0' }}>{d.note}</p>}
-      {(d.depFboId || d.arrFboId) && <div style={{ marginTop: 10 }}><FboLine label="Départ" fbo={byId('fbos', d.depFboId)} /><FboLine label="Arrivée" fbo={byId('fbos', d.arrFboId)} /></div>}
-      {quotes.length > 0 && <p className="sub" style={{ color: 'inherit', opacity: .8, marginBottom: 0 }}>Devis : {quotes.map(q => <a key={q.id} href="#" style={{ color: 'inherit', marginRight: 10 }} onClick={e => { e.preventDefault(); setQuote(q); }}>{q.number} ({q.status})</a>)}</p>}
+      {d.note && <p style={{ margin: '16px 0 0' }}>{d.note}</p>}
+      {(d.depFboId || d.arrFboId) && <div style={{ marginTop: 12 }}><FboLine label="Départ" fbo={byId('fbos', d.depFboId)} /><FboLine label="Arrivée" fbo={byId('fbos', d.arrFboId)} /></div>}
+      {quotes.length > 0 && <p className="sub" style={{ marginBottom: 0 }}>Devis : {quotes.map(q => <a key={q.id} href="#" style={{ color: 'inherit', marginRight: 12 }} onClick={e => { e.preventDefault(); setQuote(q); }}>{q.number} ({q.status})</a>)}</p>}
       {d.activity === 'broker' && <div style={{ marginTop: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}><b style={{ fontSize: 15 }}>Cotations opérateurs</b><span className="spacer" /><button className="btn ghost small" disabled={!data.operators.length} onClick={() => setOq({ status: 'Demandée', currency: d.currency, date: today() })}>+ Ajouter</button></div>
-        {oqs.length === 0 ? <p style={{ opacity: .75, margin: '6px 0 0', fontSize: 13 }}>Aucune cotation. Ajoutez les opérateurs sollicités et leurs prix pour comparer et calculer votre marge.</p> :
-          <table style={{ marginTop: 6, fontSize: 13 }}><tbody>{[...oqs].sort((a, b) => (Number(a.price) || 9e15) - (Number(b.price) || 9e15)).map(x => {
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}><b style={{ fontSize: 15, fontWeight: 600 }}>Cotations opérateurs</b><span className="spacer" /><button className="btn ghost small" disabled={!data.operators.length} onClick={() => setOq({ status: 'Demandée', currency: d.currency, date: today() })}><Icon name="plus" size={16} />Ajouter</button></div>
+        {oqs.length === 0 ? <p className="sub" style={{ margin: '8px 0 0', fontSize: 13 }}>Aucune cotation. Ajoutez les opérateurs sollicités et leurs prix pour comparer et calculer votre marge.</p> :
+          <table style={{ marginTop: 8, fontSize: 13 }}><tbody>{[...oqs].sort((a, b) => (Number(a.price) || 9e15) - (Number(b.price) || 9e15)).map(x => {
             const o = byId('operators', x.operatorId);
             const margin = x.price ? convert(d.amount, d.currency, x.currency || d.currency, data.settings.rates) - Number(x.price) : null;
             return (
-              <tr key={x.id} className="click" tabIndex={0} style={{ fontWeight: x.status === 'Retenue' ? 700 : 400 }} onClick={() => setOq(x)}>
-                <td style={{ borderColor: 'rgba(255,255,255,.15)' }}>{o?.name || 'Opérateur supprimé'} {o?.myRating ? <Stars value={o.myRating} /> : null}<div style={{ opacity: .7 }}>{x.aircraft || 'appareil ?'} · {x.status}</div></td>
-                <td className="n" style={{ borderColor: 'rgba(255,255,255,.15)' }}>{x.price ? formatMoney(x.price, x.currency, { compact: false }) : '—'}{margin != null && <div style={{ opacity: .8, color: margin < 0 ? '#fff' : 'inherit' }}>marge {formatMoney(margin, x.currency, { compact: false })}</div>}</td>
-                <td style={{ borderColor: 'rgba(255,255,255,.15)', textAlign: 'right' }}>
+              <tr key={x.id} className="click" tabIndex={0} style={{ fontWeight: x.status === 'Retenue' ? 600 : 400 }} onClick={() => setOq(x)}>
+                <td>{o?.name || 'Opérateur supprimé'} {o?.myRating ? <Stars value={o.myRating} /> : null}<div className="sub">{x.aircraft || 'appareil ?'} · {x.status}</div></td>
+                <td className="n">{x.price ? formatMoney(x.price, x.currency, { compact: false }) : '—'}{margin != null && <div className="sub" style={{ color: margin < 0 ? 'var(--bad)' : undefined }}>marge {formatMoney(margin, x.currency, { compact: false })}</div>}</td>
+                <td style={{ textAlign: 'right' }}>
                   {o?.email && x.status === 'Demandée' && <button className="btn ghost small" onClick={e => { e.stopPropagation(); requestMail(o); }}>E-mail</button>}
                   {x.status !== 'Retenue' && x.price ? <button className="btn ghost small" style={{ marginLeft: 4 }} onClick={e => { e.stopPropagation(); saveOq(oqs.map(y => y.id === x.id ? { ...y, status: 'Retenue' } : y.status === 'Retenue' ? { ...y, status: 'Reçue' } : y)); }}>Retenir</button> : null}
                 </td>
               </tr>
             );
           })}</tbody></table>}
-        <p style={{ opacity: .7, fontSize: 12, margin: '6px 0 0' }}>Marge = montant de l'affaire ({native(d.amount, d.currency)}) moins le prix de l'opérateur.</p>
+        <p className="sub" style={{ margin: '8px 0 0' }}>Marge = montant de l'affaire ({native(d.amount, d.currency)}) moins le prix de l'opérateur.</p>
       </div>}
       <div className="acts">
-        {next && !d.lost && <button className="btn" onClick={() => save('deals', { id: d.id, stage: d.stage + 1, ...(d.stage + 1 === WON_STAGE ? { closeDate: today() } : {}) })}>Passer à : {next} ›</button>}
+        {next && !d.lost && <button className="btn" onClick={() => save('deals', { id: d.id, stage: d.stage + 1, ...(d.stage + 1 === WON_STAGE ? { closeDate: today() } : {}) })}>Passer à : {next}<Icon name="chevron" size={16} /></button>}
         {d.activity !== 'sale' && <button className="btn ghost" onClick={() => setQuote(quoteFromDeal(d))}>Créer un devis PDF</button>}
         <button className="btn ghost" onClick={() => setEdit(true)}>Modifier</button>
         {d.stage < WON_STAGE && <button className="btn ghost" onClick={() => save('deals', { id: d.id, lost: !d.lost })}>{d.lost ? 'Rouvrir' : 'Marquer perdue'}</button>}
@@ -141,13 +143,13 @@ export default function Pipeline() {
         { value: openDeals.filter(d => d.closeDate && d.closeDate <= monthEnd).length, label: 'à conclure ce mois-ci' }
       ]} />
       <QuoteSearch />
-      <h2 style={{ margin: '8px 0 10px' }}>Demandes en cours</h2>
+      <h2 style={{ margin: '32px 0 12px', fontSize: 20 }}>Demandes en cours</h2>
       <div className="bar">
         {enabled.length > 1 && <div className="seg">{enabled.map(k => <button key={k} aria-pressed={k === act} onClick={() => setAct(k)}>{ACTIVITIES[k].label}</button>)}</div>}
         <input className="search" placeholder="Rechercher une affaire ou un client" value={q} onChange={e => setQ(e.target.value)} />
-        <label className="sub" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={showLost} onChange={e => setShowLost(e.target.checked)} />Afficher les affaires perdues</label>
+        <label className="sub" style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={showLost} onChange={e => setShowLost(e.target.checked)} />Afficher les affaires perdues</label>
         <span className="spacer" />
-        <button className="btn" disabled={!data.clients.length} onClick={() => setAdding(true)}>+ Nouvelle demande</button>
+        <button className="btn" disabled={!data.clients.length} onClick={() => setAdding(true)}><Icon name="plus" size={16} />Nouvelle demande</button>
       </div>
       <div className="board">
         {ACTIVITIES[act].stages.map((s, i) => {
@@ -159,7 +161,7 @@ export default function Pipeline() {
               <div className="colh"><b>{s}</b><span>{list.length} · {money(total(list), data.settings.displayCurrency)}</span></div>
               {list.map(d => (
                 <div key={d.id} className="card" tabIndex={0} draggable onDragStart={e => e.dataTransfer.setData('text/plain', d.id)} onClick={() => setOpen(d)}
-                  style={{ '--c': STAGE_COLORS[i][0], '--t': STAGE_COLORS[i][1], opacity: d.lost ? .45 : 1 }}>
+                  style={{ opacity: d.lost ? .45 : 1 }}>
                   <small>{i === WON_STAGE ? 'Conclue le' : 'Échéance'} {formatDate(d.closeDate)}</small>
                   <h3>{d.title}</h3>
                   <small>{byId('clients', d.clientId)?.name}</small>

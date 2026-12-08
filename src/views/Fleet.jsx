@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Icon } from '../components/Icon.jsx';
 import { useApp } from '../App.jsx';
 import { SearchSelect } from '../components/SearchSelect.jsx';
 import { api } from '../lib/api.js';
@@ -72,7 +73,7 @@ export function ModelCard({ a, need, onEdit, extra }) {
         {spec('Cabine', cab ? <>H {cm(cab.h)} cm · l {cm(cab.w)} cm · L {m1(cab.l)} m<div className="sub">{up ? 'On s’y tient debout' : 'On ne s’y tient pas debout'}{cab.vol ? ` · ${km(Math.round(cab.vol * 0.0283168))} m³` : ''}</div></> : <span className="sub">à compléter</span>)}
         {spec('Toilettes', am ? <>{am.lav}<div className="sub">habituel, à confirmer</div></> : <span className="sub">à confirmer avec l’opérateur</span>)}
         {a.notes && spec('Notes', a.notes)}
-        <p className="sub" style={{ margin: '6px 0 0', fontSize: 11.5 }}>
+        <p className="sub" style={{ margin: '8px 0 0', fontSize: 11.5 }}>
           Sources : {type?.source ? <Link href={type.source.url}>rayon</Link> : null}{cab ? <> · <Link href={CABIN_SOURCE.url}>cabine</Link></> : null}{am ? <> · <Link href={AMENITY_SOURCE.url}>Wi-Fi et toilettes</Link></> : null}
         </p>
       </div>
@@ -90,8 +91,8 @@ export function OperatorAircraftModal({ op, need = 0, onClose }) {
     <Modal title={`Appareils de ${op.name}`} kicker={[op.city, op.country].filter(Boolean).join(' · ')} onClose={onClose} className="wide xl">
       {fleet.length === 0 ? <p className="sub">Aucun appareil renseigné pour cet opérateur.{op.fleet ? ` Flotte annoncée : ${op.fleet}` : ''}</p>
         : <div className="ac-grid">{fleet.map(a => <ModelCard key={a.id} a={a} need={need} onEdit={() => setForm(a)} />)}</div>}
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-        <button className="btn ghost" onClick={() => setForm({ operatorId: op.id, count: 1 })}>+ Ajouter un appareil</button>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+        <button className="btn ghost" onClick={() => setForm({ operatorId: op.id, count: 1 })}><Icon name="plus" size={16} />Ajouter un appareil</button>
         <span className="sub">Rayon d’action sans vent avec réserves réglementaires. 1 NM = 1,852 km.</span>
       </div>
     </Modal>
@@ -141,12 +142,12 @@ export default function Fleet() {
         <input className="search" placeholder="Opérateur, appareil, immatriculation…" value={q} onChange={e => setQ(e.target.value)} />
         <SearchSelect compact width={170} label="Pays" all="Tous les pays" value={country} onChange={setCountry} options={countries.map(c => ({ value: c, label: c }))} />
         <SearchSelect compact width={190} label="Catégorie" all="Toutes les catégories" value={cat} onChange={setCat} options={AIRCRAFT_CATEGORIES.map(c => ({ value: c, label: c }))} />
-        <label className="sub" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>Distance du vol
+        <label className="sub" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>Distance du vol
           <input className="search" style={{ width: 110 }} type="number" min="0" step="100" placeholder="km" value={dist} onChange={e => setDist(e.target.value)} aria-label="Distance du vol en km" /></label>
         <span className="spacer" />
-        <button className="btn" onClick={() => setForm({ count: 1 })}>+ Appareil d’un opérateur</button>
+        <button className="btn" onClick={() => setForm({ count: 1 })}><Icon name="plus" size={16} />Appareil d’un opérateur</button>
       </div>
-      {need > 0 && <p className="sub" style={{ margin: '0 0 10px' }}>{rows.length} opérateur(s) ont au moins un appareil capable de faire {km(need)} km ({km(Math.round(need / NM_TO_KM))} NM) sans escale, d'après le rayon d'action maximal publié. Gardez une marge : vent, charge et réserves réduisent la distance réelle.</p>}
+      {need > 0 && <p className="sub" style={{ margin: '0 0 12px' }}>{rows.length} opérateur(s) ont au moins un appareil capable de faire {km(need)} km ({km(Math.round(need / NM_TO_KM))} NM) sans escale, d'après le rayon d'action maximal publié. Gardez une marge : vent, charge et réserves réduisent la distance réelle.</p>}
       {data.opAircraft.length === 0 ? <Empty title="Aucun appareil d'opérateur" text="Ajoutez les appareils des opérateurs de votre annuaire." /> : (
         <div className="panel"><div className="scroll"><table>
           <thead><tr><th>Opérateur</th><th>Localisation</th><th>Modèles</th><th>Plus long rayon</th><th /></tr></thead>
@@ -160,7 +161,7 @@ export default function Fleet() {
             </tr>
           ))}</tbody></table></div>
           {rows.length === 0 && <p className="sub">Aucun opérateur ne correspond à ces filtres.</p>}
-          <p className="sub" style={{ marginTop: 10 }}>Cliquez sur « Voir les appareils » pour le rayon d'action, les passagers, le Wi-Fi, la cabine et les toilettes de chaque modèle, avec leurs sources.</p>
+          <p className="sub" style={{ marginTop: 12 }}>Cliquez sur « Voir les appareils » pour le rayon d'action, les passagers, le Wi-Fi, la cabine et les toilettes de chaque modèle, avec leurs sources.</p>
         </div>
       )}
       {open && <OperatorAircraftModal op={open} need={need} onClose={() => setOpen(null)} />}

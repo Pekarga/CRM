@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Icon } from '../components/Icon.jsx';
 import { useApp } from '../App.jsx';
 import { api } from '../lib/api.js';
 import { today, formatDate, DEFAULT_QUOTE_LINES } from '../lib/domain.js';
@@ -123,7 +124,7 @@ export default function QuoteSearch() {
               <label className="rf-field"><span>Passagers {i + 2} <Req /></span><input type="number" min="1" max="400" value={l.pax ?? legPax(f, i)} onChange={e => setLeg(i, 'pax', e.target.value)} aria-invalid={!!errors['legPax' + i]} />{errors['legPax' + i] && <span className="rf-err">{errors['legPax' + i]}</span>}</label>
               <button type="button" className="btn ghost small rf-leg-x" aria-label={`Retirer l’étape ${i + 2}`} onClick={() => removeLeg(i)}>Retirer</button>
             </div>)}
-            <div className="rf-leg-add"><button type="button" className="btn ghost small" onClick={addLeg}>+ Ajouter une étape</button>{errors.legs && <span className="rf-err" style={{ marginLeft: 10 }}>{errors.legs}</span>}</div>
+            <div className="rf-leg-add"><button type="button" className="btn ghost small" onClick={addLeg}><Icon name="plus" size={16} />Ajouter une étape</button>{errors.legs && <span className="rf-err" style={{ marginLeft: 12 }}>{errors.legs}</span>}</div>
           </> : <>
             <AirportInput id="qs-from" label="Départ" value={f.from} onChange={v => set('from', v)} error={errors.from} />
             <AirportInput id="qs-to" label="Destination" value={f.to} onChange={v => set('to', v)} error={errors.to} />
@@ -149,9 +150,9 @@ export default function QuoteSearch() {
           <label className="rf-field"><span>E-mail</span><input type="email" value={f.email} onChange={e => set('email', e.target.value)} placeholder="client@exemple.com" aria-invalid={!!(errors.email || errors.contact)} />{errors.email && <span className="rf-err">{errors.email}</span>}</label>
           <label className="rf-field"><span>Téléphone</span><input type="tel" value={f.phone} onChange={e => set('phone', e.target.value)} placeholder="+225 …" aria-invalid={!!errors.contact} /></label>
         </div>
-        {errors.contact && <p className="rf-err" style={{ margin: '6px 0 0' }}>{errors.contact}</p>}
-        {known && !saved && <p className="sub" style={{ margin: '6px 0 0' }}>Client déjà dans l'annuaire : <b>{known.name}</b>{[known.email, known.phone].filter(Boolean).length ? ` (${[known.email, known.phone].filter(Boolean).join(' · ')})` : ''}. La demande lui sera rattachée.</p>}
-        <label className="rf-field" style={{ marginTop: 14 }}><span>Précisions (facultatif)</span>
+        {errors.contact && <p className="rf-err" style={{ margin: '8px 0 0' }}>{errors.contact}</p>}
+        {known && !saved && <p className="sub" style={{ margin: '8px 0 0' }}>Client déjà dans l'annuaire : <b>{known.name}</b>{[known.email, known.phone].filter(Boolean).length ? ` (${[known.email, known.phone].filter(Boolean).join(' · ')})` : ''}. La demande lui sera rattachée.</p>}
+        <label className="rf-field" style={{ marginTop: 16 }}><span>Précisions (facultatif)</span>
           <textarea rows={3} value={f.details} onChange={e => set('details', e.target.value)} placeholder="Besoins spécifiques, bagages, animaux, horaires…" />
         </label>
         <div className="rf-foot">
@@ -163,10 +164,10 @@ export default function QuoteSearch() {
       </form>
       {res && (!res.dep || !res.arr) && <p className="warn">{!res.dep ? `Aéroport de départ introuvable : « ${f.from} ».` : `Aéroport d'arrivée introuvable : « ${f.to} ».`} Essayez le code OACI (ex. LFPB) ou le nom de la ville.</p>}
       {res?.dist != null && <>
-        <h3 className="rf-sec" style={{ marginTop: 22 }}>Appareils disponibles</h3>
+        <h3 className="rf-sec" style={{ marginTop: 24 }}>Appareils disponibles</h3>
         {res.legs.length > 1
-          ? <div style={{ margin: '10px 0' }}>{res.legs.map((l, i) => l.from && l.to ? <div key={i}><b>{airportLabel(l.from)}</b> → <b>{airportLabel(l.to)}</b> : <b>{km(l.dist)} km</b>{l.dist === res.dist ? <span className="sub"> (plus longue étape, sert au calcul sans escale)</span> : null}</div> : null)}</div>
-          : <p style={{ margin: '10px 0' }}><b>{airportLabel(res.dep)}</b> → <b>{airportLabel(res.arr)}</b> : <b>{km(res.dist)} km</b> <span className="sub">({km(Math.round(res.dist / NM))} NM, à vol d'oiseau)</span></p>}
+          ? <div style={{ margin: '12px 0' }}>{res.legs.map((l, i) => l.from && l.to ? <div key={i}><b>{airportLabel(l.from)}</b> → <b>{airportLabel(l.to)}</b> : <b>{km(l.dist)} km</b>{l.dist === res.dist ? <span className="sub"> (plus longue étape, sert au calcul sans escale)</span> : null}</div> : null)}</div>
+          : <p style={{ margin: '12px 0' }}><b>{airportLabel(res.dep)}</b> → <b>{airportLabel(res.arr)}</b> : <b>{km(res.dist)} km</b> <span className="sub">({km(Math.round(res.dist / NM))} NM, à vol d'oiseau)</span></p>}
         {res.missingStop && <p className="warn">Destination introuvable : « {res.missingStop} ». Essayez le code OACI ou le nom de la ville.</p>}
         <p className="sub" style={{ margin: '0 0 12px' }}>{all.length} appareil(s) pour {pax || '?'} passager(s){f.wifi || f.lav ? ', selon vos critères' : ''}, dont {nonStop} sans escale (rayon d'action supérieur à la distance + {Math.round((RANGE_MARGIN - 1) * 100)} % de marge). Classés par vol sans escale, puis par distance entre la base de l'opérateur et le départ.
           {f.catering ? ' Le catering se commande auprès de l’opérateur : à confirmer dans la demande de cotation.' : ''}</p>
@@ -184,12 +185,12 @@ export default function QuoteSearch() {
         {filtered && <p className="sub" style={{ margin: '0 0 12px' }}><b>{results.length}</b> appareil(s) sur {all.length} avec ces filtres.</p>}
         <div className="ac-grid">{results.slice(0, shown).map(r => (
           <ModelCard key={r.aircraft.id} a={r.aircraft} need={res.dist} extra={<>
-            <div style={{ margin: '2px 0 6px' }}><b>{r.op.name}</b><div className="sub">Base : {r.base ? airportLabel(r.base) : [r.op.city, r.op.country].filter(Boolean).join(', ') || 'inconnue'}{r.reposition != null ? ` · ${km(r.reposition)} km du départ` : ''}</div></div>
-            <div className="sub" style={{ marginBottom: 6 }}>
+            <div style={{ margin: '2px 0 8px' }}><b>{r.op.name}</b><div className="sub">Base : {r.base ? airportLabel(r.base) : [r.op.city, r.op.country].filter(Boolean).join(', ') || 'inconnue'}{r.reposition != null ? ` · ${km(r.reposition)} km du départ` : ''}</div></div>
+            <div className="sub" style={{ marginBottom: 8 }}>
               {r.nonStop === true ? <span className="pill-ok">Sans escale</span> : r.nonStop === false ? <span className="pill-no">Escale nécessaire</span> : <span className="pill-q">Rayon à compléter</span>}
               {' · '}Wi-Fi <Tag v={r.wifiOk} /> · Toilettes fermées <Tag v={r.lavOk} />{f.catering ? <> · Catering <Tag v="à confirmer" /></> : null}{r.paxUnknown ? ' · places à confirmer' : ''}
             </div>
-            <div style={{ display: 'flex', gap: 6, marginBottom: 6, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
               <button className="btn small" onClick={() => makeQuote(r)}>Créer le devis</button>
               {r.op.email ? <button className="btn ghost small" onClick={() => askMail(r)}>Demander une cotation</button>
                 : r.op.phone ? <button className="btn ghost small" onClick={() => api.openExternal('tel:' + r.op.phone.replace(/[^+\d]/g, ''))}>Appeler {r.op.phone}</button>
@@ -201,7 +202,7 @@ export default function QuoteSearch() {
         {results.length === 0 && filtered && all.length > 0 && <p className="sub">Aucun appareil avec ces filtres. Élargissez le positionnement ou le rayon, ou effacez les filtres.</p>}
         {all.length === 0 && <p className="sub">Aucun appareil de l'annuaire ne correspond. Réduisez les critères ou ajoutez des appareils dans Flotte.</p>}
       </>}
-      {!res && <p className="sub" style={{ marginTop: 14 }}>Dès que le départ et la destination sont saisis, les appareils d'opérateurs qui conviennent s'affichent ici, avec photo, rayon d'action, Wi-Fi, toilettes et contact.</p>}
+      {!res && <p className="sub" style={{ marginTop: 16 }}>Dès que le départ et la destination sont saisis, les appareils d'opérateurs qui conviennent s'affichent ici, avec photo, rayon d'action, Wi-Fi, toilettes et contact.</p>}
       {quote && <QuoteEditor initial={quote} onClose={() => setQuote(null)} />}
     </section>
   );

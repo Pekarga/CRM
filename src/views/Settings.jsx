@@ -39,7 +39,7 @@ export default function Settings() {
           <div className="checks">{Object.entries(ACTIVITIES).map(([k, a]) => {
             const list = data.settings.activities || ['broker'];
             const on = list.includes(k);
-            return <label key={k} style={{ display: 'flex', gap: 6, alignItems: 'center', border: '1px solid var(--line)', borderRadius: 999, padding: '4px 10px', cursor: 'pointer' }}><input type="checkbox" checked={on} disabled={on && list.length === 1} onChange={() => setSettings({ activities: on ? list.filter(x => x !== k) : [...list, k] })} />{a.label}</label>;
+            return <label key={k} style={{ display: 'flex', gap: 8, alignItems: 'center', border: '1px solid var(--line)', borderRadius: 999, padding: '4px 12px', cursor: 'pointer' }}><input type="checkbox" checked={on} disabled={on && list.length === 1} onChange={() => setSettings({ activities: on ? list.filter(x => x !== k) : [...list, k] })} />{a.label}</label>;
           })}</div>
         </section>
         <section className="panel"><h2>Données et sauvegardes</h2>

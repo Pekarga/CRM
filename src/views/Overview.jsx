@@ -3,6 +3,7 @@ import { useApp } from '../App.jsx';
 import { ACTIVITIES, isOpen, dealProbability, invoiceStatus, crewAlerts, formatDate, today, addDays } from '../lib/domain.js';
 import { Head, HBar, Empty } from '../components/ui.jsx';
 import { buildSample } from '../lib/sample.js';
+import { Route } from '../components/Route.jsx';
 
 const ACT_COLOR = { broker: 'var(--s1)', operator: 'var(--s1)', sale: 'var(--s2)' };
 
@@ -10,9 +11,9 @@ export default function Overview() {
   const { data, money, inCur, cur, byId, setTab, replaceAll, notify } = useApp();
   const isEmpty = ['clients', 'deals', 'flights', 'crew', 'aircraft', 'invoices'].every(k => data[k].length === 0);
   if (isEmpty) return (
-    <Empty title="Bienvenue dans One Sky CRM"
+    <Empty title="Aucune donnée pour l’instant"
       text="Votre CRM est vide. Commencez par ajouter un client, ou chargez des données d'exemple pour découvrir chaque écran (vous pourrez les effacer dans Réglages)."
-      action="Charger les données d'exemple" onAction={async () => { await replaceAll({ ...buildSample(data.settings, data.operators), opAircraft: data.opAircraft, fbos: data.fbos }); notify("Données d'exemple chargées."); }} />
+      action="Charger les données d'exemple" onAction={async () => { await replaceAll({ ...buildSample(data.settings, data.operators), opAircraft: data.opAircraft, fbos: data.fbos }); notify("Données d'exemple chargées"); }} />
   );
 
   const enabled = data.settings.activities || ['broker'];
@@ -40,7 +41,7 @@ export default function Overview() {
         </section>
         <section className="panel"><h2>Prochains vols</h2>
           {upcoming.length === 0 ? <p className="sub">Aucun vol planifié.</p> : <ul className="list">{upcoming.slice(0, 5).map(f => (
-            <li key={f.id} className="click" tabIndex={0} onClick={() => setTab('planning')}><span className="when">{formatDate(f.date)}</span><div>{f.from} → {f.to}<div className="sub">{byId('clients', f.clientId)?.name} · {aircraftLabel(data, f.aircraftId) || '—'}</div></div><span className="sub">{f.time}</span></li>
+            <li key={f.id} className="click" tabIndex={0} onClick={() => setTab('planning')}><span className="when">{formatDate(f.date)}</span><div><Route from={f.from} to={f.to} /><div className="sub">{byId('clients', f.clientId)?.name} · {aircraftLabel(data, f.aircraftId) || '—'}</div></div><span className="sub">{f.time}</span></li>
           ))}</ul>}
         </section>
         <section className="panel"><h2>À traiter</h2>

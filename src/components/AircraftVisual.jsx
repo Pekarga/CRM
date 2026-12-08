@@ -80,8 +80,8 @@ export function AircraftVisual({ type, height = 150, editable = false }) {
         {' · '}<a href={stock.licenseUrl} onClick={e => open(e, stock.licenseUrl)}>{stock.license}</a>
       </div>}
       {editable && type && <div className="ac-photo-btns">
-        <button className="btn small" onClick={() => input.current.click()}>{own ? 'Changer la photo' : stock ? 'Remplacer la photo' : 'Ajouter une photo'}</button>
-        {own && <button className="btn ghost small" style={{ background: '#fff' }} onClick={drop}>Retirer</button>}
+        <button className="btn ghost small" onClick={() => input.current.click()}>{own ? 'Changer la photo' : stock ? 'Remplacer la photo' : 'Ajouter une photo'}</button>
+        {own && <button className="btn ghost small" onClick={drop}>Retirer</button>}
         <input ref={input} type="file" accept="image/*" hidden onChange={pick} />
       </div>}
     </div>

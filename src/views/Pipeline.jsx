@@ -8,8 +8,10 @@ import { Head, Modal, FormModal } from '../components/ui.jsx';
 import { QuoteEditor, quoteFromDeal } from '../components/Quote.jsx';
 import QuoteSearch from './QuoteSearch.jsx';
 
-// Stage dots: grey steps as a request matures, red once the flight is confirmed, ink once flown.
-export const STAGE_COLORS = [['var(--s0)'], ['var(--s4)'], ['var(--s3)'], ['var(--s1)'], ['var(--ink)']];
+// Pipeline cards are filled by stage (ABDEL, 2026-12-08: « garder cette nuance de couleurs »):
+// light pink → red → dark red → near-black, white text on dark cards. Colours live in the
+// --stage-N tokens of styles.css and are used only by the board, so other style changes leave them alone.
+export const STAGE_COLORS = [0, 1, 2, 3, 4].map(i => [`var(--stage-${i})`, `var(--stage-${i}-ink)`]);
 
 export function dealFields(data) {
   return [
@@ -161,7 +163,7 @@ export default function Pipeline() {
               <div className="colh"><b>{s}</b><span>{list.length} · {money(total(list), data.settings.displayCurrency)}</span></div>
               {list.map(d => (
                 <div key={d.id} className="card" tabIndex={0} draggable onDragStart={e => e.dataTransfer.setData('text/plain', d.id)} onClick={() => setOpen(d)}
-                  style={{ opacity: d.lost ? .45 : 1 }}>
+                  style={{ '--c': STAGE_COLORS[i][0], '--t': STAGE_COLORS[i][1], opacity: d.lost ? .45 : 1 }}>
                   <small>{i === WON_STAGE ? 'Conclue le' : 'Échéance'} {formatDate(d.closeDate)}</small>
                   <h3>{d.title}</h3>
                   <small>{byId('clients', d.clientId)?.name}</small>

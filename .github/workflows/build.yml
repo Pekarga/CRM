@@ -21,6 +21,13 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - run: npm test
       - run: npm run build
+      # Web version for a PHP host (Hostinger): OneSkyCRM-Web-<version>.zip.
+      - run: npm run build:web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OneSkyCRM-Web
+          path: release-web/*.zip
+          if-no-files-found: error
 
   build:
     needs: test
@@ -86,8 +93,10 @@ jobs:
           # Same installers with the version in their name (ABDEL), e.g. OneSkyCRM-Setup-0.11.0.exe.
           cp installers/OneSkyCRM-Setup.exe "installers/OneSkyCRM-Setup-$VERSION.exe"
           cp installers/OneSkyCRM.dmg "installers/OneSkyCRM-$VERSION.dmg"
+          # Web version (Hostinger) under a stable name too.
+          cp "installers/OneSkyCRM-Web-$VERSION.zip" installers/OneSkyCRM-Web.zip
           gh release create "$TAG" installers/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "One Sky CRM $TAG" \
-            --notes "Version $VERSION. Téléchargez OneSkyCRM-Setup-$VERSION.exe (ou OneSkyCRM-Setup.exe) pour Windows, OneSkyCRM-$VERSION.dmg (ou OneSkyCRM.dmg) pour macOS (Mac Intel et Apple Silicon). Application non signée : voir le README pour le premier lancement."
+            --notes "Version $VERSION. Téléchargez OneSkyCRM-Setup-$VERSION.exe (ou OneSkyCRM-Setup.exe) pour Windows, OneSkyCRM-$VERSION.dmg (ou OneSkyCRM.dmg) pour macOS (Mac Intel et Apple Silicon). Version web à héberger (Hostinger, PHP) : OneSkyCRM-Web-$VERSION.zip, voir le README. Application non signée : voir le README pour le premier lancement."

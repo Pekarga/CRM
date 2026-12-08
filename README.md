@@ -35,6 +35,19 @@ Toutes les versions : [page des versions](https://github.com/Pekarga/CRM/release
 
 Signer l'application (certificat Apple Developer et certificat Windows) supprimera ces avertissements ; c'est à prévoir avant de la diffuser à d'autres personnes.
 
+## Version web (Hostinger)
+
+La même application, dans le navigateur, hébergée sur votre espace Hostinger (tout hébergement avec PHP 7.4 ou plus, sans base de données) : [OneSkyCRM-Web.zip](https://github.com/Pekarga/CRM/releases/latest/download/OneSkyCRM-Web.zip).
+
+- Protégée par un mot de passe, créé à la première ouverture (10 caractères minimum ; 5 erreurs bloquent l'adresse 15 minutes). Ouvrez le site juste après l'envoi pour le créer.
+- Les données sont rangées dans `onesky-crm-data/`, à côté de `public_html`, donc jamais accessibles par une adresse web, avec une copie par jour pendant 14 jours.
+- Installation : créez un sous-domaine (par exemple `crm.oneskyworld.com`), envoyez le zip dans son dossier avec le Gestionnaire de fichiers, *Extraire*, activez le SSL, ouvrez l'adresse et créez le mot de passe. Détails dans `LISEZMOI.txt` du zip.
+- Reprendre les données du bureau : dans l'application de bureau, Réglages > *Exporter une sauvegarde*, puis dans la version web, Réglages > *Restaurer une sauvegarde*.
+- Les PDF passent par la fenêtre d'impression du navigateur (*Enregistrer au format PDF*). L'en-tête et le pied de page répétés de la cotation validée ne sont disponibles que dans l'application de bureau.
+- Mot de passe oublié : supprimez `onesky-crm-data/config.json` et rouvrez le site.
+
+`npm run build:web` fabrique `dist-web/` et `release-web/OneSkyCRM-Web-<version>.zip` (serveur : `web/api.php`).
+
 ## Développer
 
 ```bash

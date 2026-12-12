@@ -1,6 +1,7 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, net } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, net, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const zlib = require('zlib');
 const { Store } = require('./store.cjs');
 
 // French date pickers and number formats whatever the system language.
@@ -11,6 +12,10 @@ app.commandLine.appendSwitch('lang', 'fr-FR');
 if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.join(app.getPath('appData'), 'AeroDesk'));
 
 const TRAFFIC_HOSTS = ['api.airplanes.live', 'opendata.adsb.fi', 'api.adsb.lol'];
+// Today's trajectory of one aircraft (readsb trace files on the same networks' map sites).
+const TRACE_HOSTS = ['globe.adsb.lol', 'globe.airplanes.live', 'globe.adsb.fi'];
+// Map tiles: OpenStreetMap asks apps to identify themselves with their own User-Agent.
+const TILE_URLS = ['https://tile.openstreetmap.org/*', 'https://*.tile.opentopomap.org/*'];
 
 let store;
 let win;
@@ -40,6 +45,9 @@ function createWindow() {
 app.whenReady().then(() => {
   store = new Store(app.getPath('userData'));
 
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: TILE_URLS }, (details, cb) => {
+    cb({ requestHeaders: { ...details.requestHeaders, 'User-Agent': `OneSkyCRM/${app.getVersion()} (+https://github.com/Pekarga/CRM)` } });
+  });
   ipcMain.handle('db:all', () => store.all());
   ipcMain.handle('db:upsert', (_e, collection, item) => store.upsert(collection, item));
   ipcMain.handle('db:remove', (_e, collection, id) => store.remove(collection, id));
@@ -52,11 +60,16 @@ app.whenReady().then(() => {
   ipcMain.handle('net:traffic', async (_e, url) => {
     let u;
     try { u = new URL(String(url)); } catch { return { status: 400 }; }
-    if (u.protocol !== 'https:' || !TRAFFIC_HOSTS.includes(u.hostname) || u.port || u.username || u.search || !/^\/(api\/)?v2\/[A-Za-z0-9/.,_%-]+$/.test(u.pathname)) return { status: 400 };
+    const api = TRAFFIC_HOSTS.includes(u.hostname) && /^\/(api\/)?v2\/[A-Za-z0-9/.,_%-]+$/.test(u.pathname);
+    const trace = TRACE_HOSTS.includes(u.hostname) && /^\/data\/traces\/[0-9a-f]{2}\/trace_(full|recent)_[0-9a-f]{6}\.json$/.test(u.pathname);
+    if (u.protocol !== 'https:' || !(api || trace) || u.port || u.username || u.search) return { status: 400 };
     try {
-      const res = await net.fetch(u.href, { headers: { 'User-Agent': `OneSkyCRM/${app.getVersion()}`, Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+      const res = await net.fetch(u.href, { headers: { 'User-Agent': `OneSkyCRM/${app.getVersion()}`, Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
       if (!res.ok) return { status: res.status };
-      return { status: 200, json: await res.json() };
+      let buf = Buffer.from(await res.arrayBuffer());
+      // Trace files are stored gzipped; some servers send them without saying so.
+      if (buf[0] === 0x1f && buf[1] === 0x8b) buf = zlib.gunzipSync(buf);
+      return { status: 200, json: JSON.parse(buf.toString('utf8')) };
     } catch { return { status: 0 }; }
   });
   ipcMain.handle('app:dataFolder', () => { shell.openPath(store.dir); return store.dir; });

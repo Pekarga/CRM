@@ -58,7 +58,8 @@ export function DealSheet({ deal, onClose }) {
 
   if (edit) return <FormModal title="Modifier l'affaire" fields={dealFields(data)} initial={{ ...d, probability: d.probability ?? '' }} onClose={() => setEdit(false)}
     onSave={v => save('deals', { ...v, probability: v.probability === '' ? undefined : v.probability })} onDelete={async () => { await app.remove('deals', d.id); onClose(); }} />;
-  if (quote) return <QuoteEditor initial={quote} onClose={() => setQuote(null)} />;
+  // Saving (with or without the PDF) closes the whole window and goes back to the board (ABDEL).
+  if (quote) return <QuoteEditor initial={quote} onClose={() => setQuote(null)} onSaved={() => { setQuote(null); onClose(); }} />;
   const oqs = d.operatorQuotes || [];
   const saveOq = list => save('deals', { id: d.id, operatorQuotes: list });
   if (oq) return <FormModal title={oq.id ? 'Modifier la cotation' : 'Ajouter une cotation opérateur'} initial={oq} onClose={() => setOq(null)}

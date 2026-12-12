@@ -3,6 +3,7 @@ import { Icon } from '../components/Icon.jsx';
 import { useApp } from '../App.jsx';
 import { SearchSelect } from '../components/SearchSelect.jsx';
 import { api } from '../lib/api.js';
+import { CURRENCIES } from '../lib/domain.js';
 import { AIRCRAFT_TYPES, TYPE_BY_KEY, rangeKm, NM_TO_KM, CABIN, CABIN_SOURCE, FT_TO_M, standUp, AMENITIES, AMENITY_SOURCE } from '../lib/aircraft-types.js';
 import { AIRCRAFT_CATEGORIES } from '../lib/operators-seed.js';
 import { Head, FormModal, Empty, Modal } from '../components/ui.jsx';
@@ -39,6 +40,8 @@ function aircraftFields(data) {
     { key: 'registration', label: 'Immatriculation (si connue)' },
     { key: 'count', label: 'Nombre d’appareils de ce type', type: 'number' },
     { key: 'wifi', label: 'Wi-Fi à bord (si l’opérateur l’a confirmé)', type: 'select', blank: true, options: ['Oui', 'Non'] },
+    { key: 'hourlyRate', label: 'Tarif horaire pratiqué par l’opérateur (sert à l’estimation des devis)', type: 'number' },
+    { key: 'rateCurrency', label: 'Devise du tarif', type: 'select', options: Object.entries(CURRENCIES).map(([k, c]) => ({ value: k, label: `${c.label} (${c.symbol})` })) },
     { key: 'notes', label: 'Notes (configuration, base, disponibilité…)', type: 'textarea' }
   ];
 }

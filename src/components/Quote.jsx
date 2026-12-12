@@ -7,6 +7,8 @@ import { countries, countryEn } from '../lib/countries.js';
 import { quoteHtml } from '../lib/quotePdf.js';
 import { validatedQuoteHtml, pdfDecor, quoteRef, withModelCompany } from '../lib/quoteValidatedPdf.js';
 import { Modal, ConfirmButton } from './ui.jsx';
+import { estimateFlight, estimatedLines, estimateNote, routeLegs, itineraryLegs } from '../lib/estimate.js';
+import { TYPE_BY_KEY, matchType } from '../lib/aircraft-types.js';
 
 // Two steps since 0.10.0 (ABDEL): « Devis client » then « Devis validé ». Older statuses stay
 // readable: Envoyé and Refusé count as client quotes, Effectué as validated.
@@ -40,12 +42,57 @@ export function quoteFromDeal(deal) {
   };
 }
 
-export function QuoteEditor({ initial, onClose }) {
+// Aircraft of a quote: the operator aircraft chosen in the search, else the fleet aircraft or the
+// catalogue type named in « Appareil ».
+export function quoteAircraft(q, data) {
+  const label = String(q.aircraftLabel || '').toLowerCase();
+  const hasReg = a => a.registration && label.includes(String(a.registration).toLowerCase());
+  const opAc = (data.opAircraft || []).find(a => a.id === q.opAircraftId) || (label && (data.opAircraft || []).find(hasReg)) || null;
+  const own = !opAc && label ? (data.aircraft || []).find(hasReg) : null;
+  const type = TYPE_BY_KEY[opAc?.typeKey] || matchType(q.aircraftLabel) || matchType(own?.type) || null;
+  return { opAc, own, type, registration: opAc?.registration || own?.registration || '', seats: own?.seats || type?.seats || '' };
+}
+
+// Price estimate of a quote from the prices operators charged before (see lib/estimate.js).
+export function quoteEstimate(q, data) {
+  const { opAc, type } = quoteAircraft(q, data);
+  const legs = q.legs?.length ? itineraryLegs(q.legs) : [];
+  return estimateFlight(data, { opAircraftId: opAc?.id, operatorId: q.operatorId || opAc?.operatorId, typeKey: type?.key }, legs.length ? legs : routeLegs(q.route), q.currency || 'EUR');
+}
+
+export function QuoteEditor({ initial, onClose, onSaved = onClose }) {
   const { data, save, remove, notify } = useApp();
-  const [q, setQ] = useState(() => ({ lines: [], ...initial }));
+  const [q, setQ] = useState(() => {
+    const q0 = { lines: [], ...initial };
+    // Immatriculation and capacity come from the chosen aircraft when they are still empty.
+    const ac = quoteAircraft(q0, data);
+    if (!q0.registration && ac.registration) q0.registration = ac.registration;
+    if (!q0.capacity && ac.seats) q0.capacity = ac.seats;
+    // A new quote without prices starts with the automatic estimate (ABDEL, 0.24.0).
+    if (!q0.id && !quoteLinesTotal(q0) && !q0.estimate) {
+      const e = quoteEstimate(q0, data);
+      if (e?.total) return { ...q0, lines: estimatedLines(e.total), estimate: e };
+      if (e) return { ...q0, estimate: e };
+    }
+    return q0;
+  });
+  const reestimate = () => {
+    const e = quoteEstimate(q, data);
+    if (!e) return notify('Trajet introuvable : indiquez des aéroports connus (ex. « Dakar (GOBD) – Paris (LFPB) »).');
+    setQ(o => ({ ...o, estimate: e, ...(e.total ? { lines: estimatedLines(e.total) } : {}) }));
+    if (!e.total) notify('Aucun prix d’opérateur enregistré pour cet appareil ou sa catégorie.');
+  };
+  const money = v => formatMoney(v, q.currency, { compact: false });
   const set = (k, v) => setQ(o => ({ ...o, [k]: v }));
   const setLine = (i, k, v) => setQ(o => ({ ...o, lines: o.lines.map((l, j) => j === i ? { ...l, [k]: v } : l) }));
   const client = data.clients.find(c => c.id === q.clientId);
+  // Choosing an aircraft fills its immatriculation and capacity (ABDEL: « immatriculation renseignée automatiquement »).
+  const setAircraft = label => setQ(o => {
+    const next = { ...o, aircraftLabel: label };
+    const ac = quoteAircraft({ ...next, opAircraftId: undefined }, data);
+    if (!ac.registration) return next;
+    return { ...next, registration: ac.registration, capacity: o.capacity || ac.seats || '', ...(ac.opAc ? { opAircraftId: ac.opAc.id, operatorId: ac.opAc.operatorId } : {}) };
+  });
 
   const persist = async () => {
     let item = { ...q, ...(isValidated(q) ? validatedDefaults(q, data) : {}), lines: q.lines.filter(l => l.label || l.amount).map(l => ({ label: l.label, amount: Number(l.amount) || 0 })) };
@@ -54,6 +101,9 @@ export function QuoteEditor({ initial, onClose }) {
     // The civilité chosen here becomes the client's, so the next quotes start with it.
     const client = data.clients.find(c => c.id === item.clientId);
     if (client && item.civility && client.civility !== item.civility) await save('clients', { id: client.id, civility: item.civility });
+    // An immatriculation typed here is kept on the operator aircraft, so the next quotes fill it.
+    const opAc = (data.opAircraft || []).find(a => a.id === item.opAircraftId);
+    if (opAc && item.registration && !opAc.registration) await save('opAircraft', { id: opAc.id, registration: item.registration });
     const next = await save('quotes', item);
     setQ(item);
     return { item, next };
@@ -69,8 +119,8 @@ export function QuoteEditor({ initial, onClose }) {
           </span></label>
         <label>Trajet<input value={q.route || ''} onChange={e => set('route', e.target.value)} /></label>
         <label>Date du vol<input type="date" value={q.flightDate || ''} onChange={e => set('flightDate', e.target.value)} /></label>
-        <label>Appareil<input list="ac-list" value={q.aircraftLabel || ''} onChange={e => set('aircraftLabel', e.target.value)} placeholder="ex. Citation XLS+ ou équivalent" /></label>
-        <datalist id="ac-list">{data.aircraft.map(a => <option key={a.id} value={`${a.type} ${a.registration}`} />)}</datalist>
+        <label>Appareil<input list="ac-list" value={q.aircraftLabel || ''} onChange={e => setAircraft(e.target.value)} placeholder="ex. Citation XLS+ ou équivalent" /></label>
+        <datalist id="ac-list">{data.aircraft.map(a => <option key={a.id} value={`${a.type} ${a.registration}`} />)}{(data.opAircraft || []).filter(a => a.registration).map(a => <option key={a.id} value={`${TYPE_BY_KEY[a.typeKey]?.label || a.typeKey} ${a.registration}`}>{data.operators.find(o => o.id === a.operatorId)?.name || ''}</option>)}</datalist>
         <label>Passagers<input type="number" value={q.passengers || ''} onChange={e => set('passengers', e.target.value)} /></label>
         <label>Devise<select value={q.currency} onChange={e => set('currency', e.target.value)}>{Object.entries(CURRENCIES).map(([k, c]) => <option key={k} value={k}>{c.label} ({c.symbol})</option>)}</select></label>
         <label>Date du devis<input type="date" value={q.date || ''} onChange={e => set('date', e.target.value)} /></label>
@@ -85,18 +135,19 @@ export function QuoteEditor({ initial, onClose }) {
                 <td style={{ width: 36 }}><button type="button" className="x" aria-label="Retirer la ligne" onClick={() => setQ(o => ({ ...o, lines: o.lines.filter((_, j) => j !== i) }))}>–</button></td>
               </tr>
             ))}
-            <tr><td><button type="button" className="btn ghost small" onClick={() => setQ(o => ({ ...o, lines: [...o.lines, { label: '', amount: '' }] }))}><Icon name="plus" size={16} />Ajouter une ligne</button></td><td className="n"><b>{formatMoney(quoteLinesTotal(q), q.currency, { compact: false })}</b></td><td /></tr>
+            <tr><td><button type="button" className="btn ghost small" onClick={() => setQ(o => ({ ...o, lines: [...o.lines, { label: '', amount: '' }] }))}><Icon name="plus" size={16} />Ajouter une ligne</button>{' '}<button type="button" className="btn ghost small" onClick={reestimate}>Estimer automatiquement</button></td><td className="n"><b>{formatMoney(quoteLinesTotal(q), q.currency, { compact: false })}</b></td><td /></tr>
           </tbody></table>
+          {q.estimate && <span className="sub est-note">{estimateNote(q.estimate, money)}</span>}
         </label>
         <CotationFields q={q} set={set} />
-        {isValidated(q) && <ValidatedFields q={q} set={set} />}
+        {isValidated(q) && <ValidatedFields q={q} set={set} auto={quoteAircraft(q, data)} />}
         <label className="full">Remarques (imprimées sur le devis)<textarea value={q.notes || ''} onChange={e => set('notes', e.target.value)} /></label>
       </div>
       <div className="acts" style={{ justifyContent: 'space-between' }}>
         <span>{q.id && <ConfirmButton onConfirm={async () => { await remove('quotes', q.id); onClose(); }}>Supprimer</ConfirmButton>}</span>
         <span style={{ display: 'flex', gap: 8 }}>
-          <button className="btn ghost" onClick={async () => { if (!q.clientId) return notify('Choisissez un client.'); await persist(); notify('Devis enregistré.'); onClose(); }}>Enregistrer</button>
-          <button className="btn" onClick={async () => { if (!q.clientId) return notify('Choisissez un client.'); const { item, next } = await persist(); await exportQuotePdf(item, next || data, notify); }}>{isValidated(q) ? 'Enregistrer et créer la cotation PDF' : 'Enregistrer et créer le PDF'}</button>
+          <button className="btn ghost" onClick={async () => { if (!q.clientId) return notify('Choisissez un client.'); await persist(); notify('Devis enregistré.'); onSaved(); }}>Enregistrer</button>
+          <button className="btn" onClick={async () => { if (!q.clientId) return notify('Choisissez un client.'); const { item, next } = await persist(); await exportQuotePdf(item, next || data, notify); onSaved(); }}>{isValidated(q) ? 'Enregistrer et créer la cotation PDF' : 'Enregistrer et créer le PDF'}</button>
         </span>
       </div>
     </Modal>
@@ -116,7 +167,7 @@ const defaultLegs = q => [{ date: q.flightDate || '', from: String(q.route || ''
 const DEFAULT_SERVICES = [{ fr: 'Handling, taxes et FBO', en: 'Handling, taxes & FBO' }];
 
 // Extra details of a validated quote, printed on the « Cotation de vol charter » (FR-EN).
-function ValidatedFields({ q, set }) {
+function ValidatedFields({ q, set, auto }) {
   const legs = q.legs?.length ? q.legs : defaultLegs(q);
   const services = q.services || DEFAULT_SERVICES;
   const setLeg = (i, k, v) => set('legs', legs.map((l, j) => j === i ? { ...l, [k]: v } : l));
@@ -125,7 +176,7 @@ function ValidatedFields({ q, set }) {
     <div className="full vq">
       <h3>Cotation validée (PDF FR-EN)</h3>
       <div className="vq-grid">
-        <label>Immatriculation<input value={q.registration || ''} onChange={e => set('registration', e.target.value)} placeholder="ex. CN-TMW" /></label>
+        <label>Immatriculation<input value={q.registration ?? ''} onChange={e => set('registration', e.target.value)} placeholder={auto?.opAc && !auto.registration ? 'à compléter' : 'ex. CN-TMW'} /></label>
         <label>Capacité (pax)<input type="number" min="1" value={q.capacity || ''} onChange={e => set('capacity', e.target.value)} /></label>
         <label>Émise par<input value={q.issuedBy || ''} onChange={e => set('issuedBy', e.target.value)} placeholder="Nom de la personne" /></label>
       </div>

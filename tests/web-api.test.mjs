@@ -45,6 +45,9 @@ test('api.php : mot de passe, session et données', { skip: !hasPhp && 'PHP abse
   assert.equal(d.clients[0].name, 'Test 2'); assert.ok(d.clients[0].updatedAt);
   assert.equal((await call('upsert', { collection: 'pirate', item: {} })).status, 400);
   assert.match((await call('nextNumber', { kind: 'quote' })).json.number, /^D-\d{4}-0001$/);
+  // Live traffic proxy: only the ADS-B networks' v2 API, never another address.
+  for (const bad of ['https://evil.example/v2/point/1/2/3', 'http://api.airplanes.live/v2/point/1/2/3', 'https://api.airplanes.live/admin', 'https://api.airplanes.live/v2/point/1/2/3?x=1', 'file:///etc/passwd'])
+    assert.equal((await call('traffic&url=' + encodeURIComponent(bad))).status, 400, bad);
   d = (await call('settings', { patch: { displayCurrency: 'USD' } })).json;
   assert.equal(d.settings.displayCurrency, 'USD'); assert.equal(d.settings.counters.quote, 1);
   d = (await call('remove', { collection: 'clients', id })).json;

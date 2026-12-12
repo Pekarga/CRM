@@ -46,6 +46,20 @@ export function suggestAirports(text, n = 8) {
     .sort((a, b) => b.large - a.large).slice(0, n);
 }
 
+// Closest airport to a position (large airports only with `large`), with its distance in km.
+export function nearestAirport(lat, lon, { large = false } = {}) {
+  let best = null, bestD = Infinity;
+  const p = { lat, lon };
+  for (const a of rows) {
+    if (large && !a.large) continue;
+    if (Math.abs(a.lat - lat) > 6) continue;
+    const d = distanceKm(p, a);
+    if (d < bestD) { bestD = d; best = a; }
+  }
+  return best ? { airport: best, km: bestD } : null;
+}
+export const AIRPORT_ROWS = rows;
+
 export const airportLabel = a => a ? `${a.city || a.name} · ${a.code}${a.iata ? ' / ' + a.iata : ''}` : '';
 
 // Great-circle distance in km.

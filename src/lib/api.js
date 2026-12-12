@@ -122,3 +122,19 @@ export const api = window.aerodesk ?? (isWeb ? webApi() : browserStandIn());
 export const isDesktop = !!window.aerodesk;
 // Export and restore work in the desktop app and in the web version.
 export const canBackup = isDesktop || isWeb;
+
+// Live ADS-B positions (« Jet autour de moi »). The desktop app fetches them in the main process,
+// the web version through api.php: the networks do not allow calls straight from a page.
+// Resolves to the parsed JSON; rejects with an error whose `status` is 429 when rate-limited.
+export async function getTraffic(url) {
+  const fail = status => Object.assign(new Error(`ADS-B ${status}`), { status });
+  if (window.aerodesk?.traffic) {
+    const r = await window.aerodesk.traffic(url);
+    if (r?.status !== 200) throw fail(r?.status || 0);
+    return r.json;
+  }
+  const res = await fetch(isWeb ? `api.php?action=traffic&url=${encodeURIComponent(url)}` : url, { credentials: 'same-origin', cache: 'no-store' });
+  if (res.status === 401 && isWeb) window.dispatchEvent(new Event('onesky-logout'));
+  if (!res.ok) throw fail(res.status);
+  return res.json();
+}

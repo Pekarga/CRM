@@ -1,13 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/Icon.jsx';
 import { useApp } from '../App.jsx';
 import { api } from '../lib/api.js';
-import { today, formatDate, DEFAULT_QUOTE_LINES, CIVILITIES } from '../lib/domain.js';
+import { today, formatDate, CIVILITIES } from '../lib/domain.js';
 import { matchAircraft, suggestAirports, airportLabel, RANGE_MARGIN, filterResults, filterChoices, NO_FILTERS } from '../lib/search.js';
 import { EMPTY_REQUEST, validateRequest, buildRequest, findClient, legLines, legFrom, allLegs, legPax, maxPax } from '../lib/request.js';
 import { ModelCard } from './Fleet.jsx';
 import { QuoteEditor } from '../components/Quote.jsx';
 import { SearchSelect } from '../components/SearchSelect.jsx';
+import { estimateFlight, estimatedLines } from '../lib/estimate.js';
 
 const km = n => n.toLocaleString('fr-FR');
 const NM = 1.852;
@@ -32,6 +33,7 @@ const Tag = ({ v }) => <span className={v === 'oui' ? 'pill-ok' : v === 'non' ? 
 // Step 1 of a quote: trip and passengers, then the operators whose aircraft fit, best first.
 export default function QuoteSearch() {
   const { data, save, notify } = useApp();
+  const resultsRef = useRef(null);
   const [f, setF] = useState(EMPTY_REQUEST);
   const [errors, setErrors] = useState({});
   const [saved, setSaved] = useState(null);
@@ -75,6 +77,8 @@ export default function QuoteSearch() {
     await save('clients', r.client);
     await save('deals', r.deal);
     setSaved({ dealId: r.deal.id, clientId: r.client.id, title: r.deal.title, isNew: r.isNew, name: r.isNew ? r.client.name : data.clients.find(c => c.id === r.client.id)?.name });
+    // « Choisir l'appareil » (ABDEL): once saved, go straight to the aircraft list.
+    requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
   const reset = () => { setF(EMPTY_REQUEST); setErrors({}); setSaved(null); setShown(12); };
 
@@ -83,7 +87,15 @@ export default function QuoteSearch() {
     const body = `Bonjour,\n\nPourriez-vous nous adresser votre meilleure cotation pour le vol suivant :\n- Trajet : ${route}${isReturn ? ' (aller-retour)' : ''}\n${isMulti ? '- Étapes :\n' + legLines(f).map(l => '   • ' + l).join('\n') + '\n' : '- Date : ' + when + '\n'}- Passagers : ${pax ? pax + (isMulti && allLegs(f).some(l => l.pax !== pax) ? ' au maximum (voir chaque étape)' : '') : 'à préciser'}\n- Appareil souhaité : ${r.type.label}${r.aircraft.registration ? ' (' + r.aircraft.registration + ')' : ''}\n${f.wifi ? '- Wi-Fi à bord souhaité\n' : ''}${f.lav ? '- Toilettes fermées souhaitées\n' : ''}${f.catering ? '- Catering à bord souhaité\n' : ''}${f.details.trim() ? '- Précisions : ' + f.details.trim() + '\n' : ''}\nMerci de préciser le prix total, sa validité et la disponibilité.\n\nCordialement,\n${data.settings.company.name}`;
     api.openExternal(`mailto:${r.op.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
   };
-  const makeQuote = r => setQuote({
+  // Legs of the trip as airport pairs, for the flight-time estimate.
+  const tripLegs = () => {
+    const legs = (res?.legs || []).filter(l => l.from && l.to).map(l => [l.from, l.to]);
+    return isReturn && res?.dep && res?.arr ? [...legs, [res.arr, res.dep]] : legs;
+  };
+  const makeQuote = r => {
+    const currency = data.settings.displayCurrency;
+    const estimate = estimateFlight(data, { opAircraftId: r.aircraft.id, operatorId: r.op.id, typeKey: r.aircraft.typeKey }, tripLegs(), currency);
+    setQuote({
     date: today(), validityDays: 7, currency: data.settings.displayCurrency, status: 'Devis',
     dealId: saved?.dealId, clientId: saved?.clientId || known?.id || '',
     route, flightDate: f.date, passengers: pax || '', aircraftLabel: `${r.type.label} ou équivalent`,
@@ -95,8 +107,10 @@ export default function QuoteSearch() {
       return allLegs(f).map(l => ({ ...l, pax: l.pax || '' }));
     })(),
     notes: [isMulti && `Multi-destinations : ${legLines(f).join(' ; ')}.`, isReturn && `Aller-retour${f.returnDate ? ', retour le ' + formatDate(f.returnDate, true) : ''}.`, f.catering && 'Catering à bord inclus.'].filter(Boolean).join(' '),
-    lines: DEFAULT_QUOTE_LINES.map(([label]) => ({ label, amount: '' }))
+    lines: estimatedLines(estimate?.total),
+    estimate: estimate || undefined
   });
+  };
 
   return (
     <section className="panel rf">
@@ -156,15 +170,15 @@ export default function QuoteSearch() {
           <textarea rows={3} value={f.details} onChange={e => set('details', e.target.value)} placeholder="Besoins spécifiques, bagages, animaux, horaires…" />
         </label>
         <div className="rf-foot">
-          <p className="sub"><Req /> Champ obligatoire. Indiquez au moins un e-mail ou un téléphone.<br />La demande est ajoutée aux demandes en cours (étape 1) et le client à l'annuaire s'il est nouveau.</p>
+          <p className="sub"><Req /> Champ obligatoire. Indiquez au moins un e-mail ou un téléphone.<br />La demande est ajoutée aux demandes en cours (étape 1), le client à l'annuaire s'il est nouveau, puis la liste des appareils s'affiche.</p>
           {saved ? <button type="button" className="btn rf-btn ghost" onClick={reset}>Nouvelle demande</button>
-            : <button type="submit" className="btn rf-btn">Enregistrer la demande</button>}
+            : <button type="submit" className="btn rf-btn">Choisir l'appareil</button>}
         </div>
         {saved && <p className="rf-ok">Demande « {saved.title} » enregistrée pour {saved.name}{saved.isNew ? ' (nouveau client)' : ''}. Choisissez un appareil ci-dessous pour créer le devis.</p>}
       </form>
       {res && (!res.dep || !res.arr) && <p className="warn">{!res.dep ? `Aéroport de départ introuvable : « ${f.from} ».` : `Aéroport d'arrivée introuvable : « ${f.to} ».`} Essayez le code OACI (ex. LFPB) ou le nom de la ville.</p>}
       {res?.dist != null && <>
-        <h3 className="rf-sec" style={{ marginTop: 24 }}>Appareils disponibles</h3>
+        <h3 className="rf-sec" style={{ marginTop: 24, scrollMarginTop: 16 }} ref={resultsRef}>Appareils disponibles</h3>
         {res.legs.length > 1
           ? <div style={{ margin: '12px 0' }}>{res.legs.map((l, i) => l.from && l.to ? <div key={i}><b>{airportLabel(l.from)}</b> → <b>{airportLabel(l.to)}</b> : <b>{km(l.dist)} km</b>{l.dist === res.dist ? <span className="sub"> (plus longue étape, sert au calcul sans escale)</span> : null}</div> : null)}</div>
           : <p style={{ margin: '12px 0' }}><b>{airportLabel(res.dep)}</b> → <b>{airportLabel(res.arr)}</b> : <b>{km(res.dist)} km</b> <span className="sub">({km(Math.round(res.dist / NM))} NM, à vol d'oiseau)</span></p>}

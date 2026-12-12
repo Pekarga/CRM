@@ -17,11 +17,11 @@
     "build:web": "vite build --mode web --outDir dist-web && node scripts/package-web.mjs"
   },
   "dependencies": {
-    "leaflet": "^1.9.4",
+    "leaflet": "1.9.4",
     "react": "19.1.10",
     "react-dom": "19.1.10",
-    "topojson-client": "^3.1.0",
-    "world-atlas": "^2.0.2"
+    "topojson-client": "3.1.0",
+    "world-atlas": "2.0.2"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "6.3.0",

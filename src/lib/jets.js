@@ -275,3 +275,24 @@ export function colouredRuns(points, band = 1000) {
   }
   return runs.filter(r => r.path.length > 1).map(({ color, path }) => ({ color, path }));
 }
+
+// ---- « Monde entier » : every business jet in flight, one request per ICAO type ----
+// The networks allow one request per second, so a full round of the ~70 types takes a little
+// over a minute; the map fills in as each type answers.
+export const TYPE_SOURCES = [
+  { id: 'airplanes.live', label: 'airplanes.live', url: t => `https://api.airplanes.live/v2/type/${t}` },
+  { id: 'adsb.lol', label: 'adsb.lol', url: t => `https://api.adsb.lol/v2/type/${t}` }
+];
+// Most flown types first, so the busiest part of the fleet shows up in the first seconds.
+const FIRST = ['C56X', 'E55P', 'CL35', 'C68A', 'GLF6', 'GLEX', 'C25B', 'PC24', 'F2TH', 'CL30', 'C680', 'FA7X', 'GL7T', 'GLF5', 'C25A', 'E50P', 'C25C', 'CL60', 'G280', 'GLF4', 'GA6C', 'C700', 'LJ45', 'H25B', 'GL5T', 'FA8X', 'C525', 'E545', 'E550', 'C510'];
+export const WORLD_TYPES = [...FIRST, ...Object.keys(BIZJET_TYPES).filter(t => !FIRST.includes(t))];
+
+// Fetches one type from the first network that answers: { jets, source } or throws.
+export async function fetchType(type, getJson, opts = {}) {
+  let limited = false;
+  for (const s of TYPE_SOURCES) {
+    try { return { jets: parseTraffic(await getJson(s.url(type)), opts), source: s }; }
+    catch (e) { if (e?.status === 429) limited = true; }
+  }
+  throw new TrafficError(limited ? 'limited' : 'down');
+}

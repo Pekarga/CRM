@@ -14,8 +14,8 @@ if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.jo
 const TRAFFIC_HOSTS = ['api.airplanes.live', 'opendata.adsb.fi', 'api.adsb.lol'];
 // Today's trajectory of one aircraft (readsb trace files on the same networks' map sites).
 const TRACE_HOSTS = ['globe.adsb.lol', 'globe.airplanes.live', 'globe.adsb.fi'];
-// Map tiles: OpenStreetMap asks apps to identify themselves with their own User-Agent.
-const TILE_URLS = ['https://tile.openstreetmap.org/*', 'https://*.tile.opentopomap.org/*'];
+// Map tiles (OpenStreetMap France, names in French): OpenStreetMap asks apps to identify themselves with their own User-Agent.
+const TILE_URLS = ['https://*.tile.openstreetmap.fr/*'];
 
 let store;
 let win;

@@ -60,7 +60,33 @@ export function nearestAirport(lat, lon, { large = false } = {}) {
 }
 export const AIRPORT_ROWS = rows;
 
-export const airportLabel = a => a ? `${a.city || a.name} · ${a.code}${a.iata ? ' / ' + a.iata : ''}` : '';
+// City names shown in French (OurAirports spells them in English).
+const CITY_FR = {
+  ...Object.fromEntries(Object.entries(FR_CITY).filter(([fr, en]) => fr !== en).map(([fr, en]) => [en, fr])),
+  geneva: 'Genève', london: 'Londres', brussels: 'Bruxelles', lisbon: 'Lisbonne', vienna: 'Vienne', barcelona: 'Barcelone',
+  sevilla: 'Séville', seville: 'Séville', athens: 'Athènes', 'cape town': 'Le Cap', algiers: 'Alger', dubai: 'Dubaï', beijing: 'Pékin',
+  warsaw: 'Varsovie', copenhagen: 'Copenhague', venice: 'Venise', edinburgh: 'Édimbourg', moscow: 'Moscou', cairo: 'Le Caire',
+  tangier: 'Tanger', fez: 'Fès', basel: 'Bâle', cologne: 'Cologne', frankfurt: 'Francfort', 'frankfurt am main': 'Francfort',
+  milan: 'Milan', turin: 'Turin', 'new orleans': 'La Nouvelle-Orléans', jeddah: 'Djeddah', riyadh: 'Riyad', kuwait: 'Koweït',
+  'kuwait city': 'Koweït', muscat: 'Mascate', 'mexico city': 'Mexico', singapore: 'Singapour', marrakech: 'Marrakech', marrakesh: 'Marrakech',
+  munich: 'Munich', zurich: 'Zurich', rome: 'Rome', naples: 'Naples', florence: 'Florence', prague: 'Prague', budapest: 'Budapest',
+  bucharest: 'Bucarest', stockholm: 'Stockholm', berlin: 'Berlin', hamburg: 'Hambourg', nuremberg: 'Nuremberg', antwerp: 'Anvers',
+  'the hague': 'La Haye', dublin: 'Dublin', malta: 'Malte', luqa: 'Malte', nicosia: 'Nicosie', larnaca: 'Larnaca', istanbul: 'Istanbul',
+  tunis: 'Tunis', nouakchott: 'Nouakchott', 'abu dhabi': 'Abou Dabi', bahrain: 'Bahreïn', manama: 'Manama', tehran: 'Téhéran',
+  'new delhi': 'New Delhi', bombay: 'Bombay', mumbai: 'Bombay', 'hong kong': 'Hong Kong', tokyo: 'Tokyo', seoul: 'Séoul',
+  'new york': 'New York', 'los angeles': 'Los Angeles', miami: 'Miami', montreal: 'Montréal', quebec: 'Québec', 'sao paulo': 'São Paulo',
+  'rio de janeiro': 'Rio de Janeiro', 'buenos aires': 'Buenos Aires', lagos: 'Lagos', nairobi: 'Nairobi', 'addis ababa': 'Addis-Abeba',
+  johannesburg: 'Johannesbourg', kinshasa: 'Kinshasa', brazzaville: 'Brazzaville', libreville: 'Libreville', douala: 'Douala',
+  yaounde: 'Yaoundé', lome: 'Lomé', cotonou: 'Cotonou', niamey: 'Niamey', bamako: 'Bamako', conakry: 'Conakry', freetown: 'Freetown',
+  accra: 'Accra', 'n\'djamena': 'N\'Djaména', bangui: 'Bangui', malabo: 'Malabo', luanda: 'Luanda', 'port louis': 'Port-Louis',
+  tripoli: 'Tripoli', benghazi: 'Benghazi', khartoum: 'Khartoum', djibouti: 'Djibouti', antananarivo: 'Antananarivo', 'saint petersburg': 'Saint-Pétersbourg'
+};
+export function cityFr(city) {
+  if (!city) return '';
+  return String(city).split(' / ').map(part => CITY_FR[fold(part)] || part).join(' / ');
+}
+
+export const airportLabel = a => a ? `${cityFr(a.city) || a.name} · ${a.code}${a.iata ? ' / ' + a.iata : ''}` : '';
 
 // Great-circle distance in km.
 export function distanceKm(a, b) {

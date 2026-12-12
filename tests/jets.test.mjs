@@ -112,3 +112,20 @@ test('les hôtes des trajectoires sont autorisés dans l’app et le serveur', a
   const php = readFileSync(new URL('../web/api.php', import.meta.url), 'utf8');
   for (const h of TRACE_HOSTS) { assert.ok(main.includes(`'${h}'`), `main.cjs ${h}`); assert.ok(php.includes(`'${h}'`), `api.php ${h}`); }
 });
+
+test('monde entier : un appel par type, du plus courant au plus rare, avec repli', async () => {
+  const { WORLD_TYPES, fetchType, BIZJET_TYPES } = await import('../src/lib/jets.js');
+  assert.equal(new Set(WORLD_TYPES).size, WORLD_TYPES.length);
+  assert.deepEqual([...WORLD_TYPES].sort(), Object.keys(BIZJET_TYPES).sort());
+  const urls = [];
+  const r = await fetchType('E55P', async u => { urls.push(u); if (urls.length === 1) throw Object.assign(new Error(), { status: 429 }); return SAMPLE; });
+  assert.deepEqual(urls, ['https://api.airplanes.live/v2/type/E55P', 'https://api.adsb.lol/v2/type/E55P']);
+  assert.equal(r.source.id, 'adsb.lol'); assert.equal(r.jets.length, 2);
+  await assert.rejects(fetchType('E55P', async () => { throw Object.assign(new Error(), { status: 429 }); }), /limited/);
+});
+
+test('noms de villes en français', async () => {
+  const { cityFr, airportLabel, findAirport } = await import('../src/lib/search.js');
+  assert.equal(cityFr('Geneva'), 'Genève'); assert.equal(cityFr('Jeddah'), 'Djeddah'); assert.equal(cityFr('Ouagadougou'), 'Ouagadougou');
+  assert.equal(airportLabel(findAirport('OMDB')).split(' · ')[0], 'Dubaï');
+});

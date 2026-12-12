@@ -105,7 +105,7 @@ export default function App() {
     <Ctx.Provider value={ctx}>
       <div className="app">
         <aside className="side">
-          <div className="brand"><img src={logoUrl} alt="One Sky, Many Worlds" className="logo-img" /><img src={iconUrl} alt="One Sky" className="logo-icon" /></div>
+          <button type="button" className="brand" onClick={() => setTab('overview')} title="Vue d'ensemble" aria-label="One Sky, Many Worlds : retour à la vue d'ensemble"><img src={logoUrl} alt="" className="logo-img" /><img src={iconUrl} alt="" className="logo-icon" /></button>
           <nav className="nav" aria-label="Menu principal">
             {GROUPS.map(([g, keys]) => (
               <div className="nav-group" key={g}><div className="nav-title">{g}</div>{keys.map(k => NavItem(byKey(k)))}</div>

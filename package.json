@@ -1,7 +1,7 @@
 {
   "name": "aerodesk",
   "productName": "One Sky CRM",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "description": "CRM de bureau pour l'aviation d'affaires : courtage, exploitation et vente d'appareils.",
   "author": "ABDEL",
   "private": true,
@@ -17,8 +17,11 @@
     "build:web": "vite build --mode web --outDir dist-web && node scripts/package-web.mjs"
   },
   "dependencies": {
+    "leaflet": "1.9.4",
     "react": "19.1.10",
-    "react-dom": "19.1.10"
+    "react-dom": "19.1.10",
+    "topojson-client": "3.1.0",
+    "world-atlas": "2.0.2"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "6.3.0",

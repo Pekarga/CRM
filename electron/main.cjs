@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { Store } = require('./store.cjs');
@@ -9,6 +9,8 @@ app.commandLine.appendSwitch('lang', 'fr-FR');
 // The app was called AeroDesk before 0.3.0. Keep reading and writing the same data folder,
 // so renaming the app to One Sky CRM does not lose any client, deal or operator.
 if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.join(app.getPath('appData'), 'AeroDesk'));
+
+const TRAFFIC_HOSTS = ['api.airplanes.live', 'opendata.adsb.fi', 'api.adsb.lol'];
 
 let store;
 let win;
@@ -46,6 +48,17 @@ app.whenReady().then(() => {
   ipcMain.handle('db:replaceAll', (_e, data) => store.replaceAll(data));
   // Only web pages, e-mail and phone links leave the app.
   ipcMain.handle('app:openExternal', (_e, url) => { if (/^(https?:|mailto:|tel:)/i.test(String(url))) shell.openExternal(url); });
+  // « Jet autour de moi » : live positions from the public ADS-B networks (only these hosts, only their v2 API).
+  ipcMain.handle('net:traffic', async (_e, url) => {
+    let u;
+    try { u = new URL(String(url)); } catch { return { status: 400 }; }
+    if (u.protocol !== 'https:' || !TRAFFIC_HOSTS.includes(u.hostname) || u.port || u.username || u.search || !/^\/(api\/)?v2\/[A-Za-z0-9/.,_%-]+$/.test(u.pathname)) return { status: 400 };
+    try {
+      const res = await net.fetch(u.href, { headers: { 'User-Agent': `OneSkyCRM/${app.getVersion()}`, Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+      if (!res.ok) return { status: res.status };
+      return { status: 200, json: await res.json() };
+    } catch { return { status: 0 }; }
+  });
   ipcMain.handle('app:dataFolder', () => { shell.openPath(store.dir); return store.dir; });
 
   ipcMain.handle('db:export', async () => {

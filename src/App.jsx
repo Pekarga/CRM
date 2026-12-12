@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from './lib/api.js';
 import { convert, formatMoney, CURRENCIES, crewAlerts } from './lib/domain.js';
 import { Icon } from './components/Icon.jsx';
@@ -7,6 +7,8 @@ import Pipeline from './views/Pipeline.jsx';
 import Clients from './views/Clients.jsx';
 import Planning from './views/Planning.jsx';
 import Crew from './views/Crew.jsx';
+// The live map (Leaflet + country outlines) loads only when its screen opens.
+const JetsAround = lazy(() => import('./views/JetsAround.jsx'));
 import Finance from './views/Finance.jsx';
 import Growth from './views/Growth.jsx';
 import Fleet from './views/Fleet.jsx';
@@ -24,14 +26,14 @@ export const useApp = () => useContext(Ctx);
 const TABS = [
   ['overview', "Vue d'ensemble", Overview, 'home'], ['pipeline', 'Devis', Pipeline, 'search'], ['finance', 'Suivi des devis', Finance, 'file'], ['clients', 'Clients', Clients, 'users'],
   ['operators', 'Opérateurs', Operators, 'building'], ['fleet', 'Flotte', Fleet, 'plane'], ['fbo', 'FBO', Fbos, 'pin'],
-  ['planning', 'Planning', Planning, 'calendar'], ['crew', 'Équipages', Crew, 'badge'],
+  ['planning', 'Planning', Planning, 'calendar'], ['crew', 'Équipages', Crew, 'badge'], ['jets', 'Jet autour de moi', JetsAround, 'radar'],
   ['growth', 'Croissance', Growth, 'chart'], ['settings', 'Réglages', Settings, 'settings']
 ];
 // Sections of the side menu, in the order a broker uses them.
 const GROUPS = [
   ['Courtage', ['overview', 'pipeline', 'finance', 'clients']],
   ['Annuaire', ['operators', 'fleet', 'fbo']],
-  ['Exploitation', ['planning', 'crew']],
+  ['Exploitation', ['planning', 'crew', 'jets']],
   ['Pilotage', ['growth']]
 ];
 const TAB_KEY = 'onesky-tab';
@@ -120,7 +122,7 @@ export default function App() {
             <div className="app-version" title="Version de l'application">One Sky CRM v{__APP_VERSION__}</div>
           </div>
         </aside>
-        <main><View /></main>
+        <main><Suspense fallback={<div className="empty">Chargement…</div>}><View /></Suspense></main>
         {toast && <div className="toast" role="status">{toast}</div>}
       </div>
     </Ctx.Provider>

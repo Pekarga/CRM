@@ -1,0 +1,283 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { useApp } from '../App.jsx';
+import { api, getTraffic } from '../lib/api.js';
+import { Head } from '../components/ui.jsx';
+import { Icon } from '../components/Icon.jsx';
+import { fetchJets, distanceNm, knownRegistrations, matchKnown, altitudeLabel, trendLabel, SOURCES } from '../lib/jets.js';
+import { findAirport, suggestAirports, airportLabel as codeLabel, nearestAirport, AIRPORT_ROWS } from '../lib/search.js';
+
+const airportLabel = a => !a ? '' : a.self ? `Ma position${a.name ? ' (' + a.name + ')' : ''}` : codeLabel(a);
+
+const PREFS_KEY = 'onesky-jets';
+const REFRESH_S = 20;          // the networks allow one request per second; 20 s is gentle
+const RETRY_S = 60;
+const RADII = [50, 100, 150, 250];
+const PRESETS = ['LFPB', 'LSGG', 'LFMN', 'GMMN', 'GOBD', 'DIAP', 'DFFD', 'OMDB'];
+
+const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch { return {}; } };
+
+// Plane symbol pointing north, rotated to the aircraft's track.
+const PLANE = 'M12 2c.7 0 1.2.6 1.2 1.4v5.4l7.3 4.4v2l-7.3-2.2v4.6l2.2 1.6V21L12 20.1 8.6 21v-1.8l2.2-1.6V13l-7.3 2.2v-2l7.3-4.4V3.4C10.8 2.6 11.3 2 12 2Z';
+function planeIcon(j, { known, selected }) {
+  const size = selected ? 30 : 24;
+  const cls = ['jet-icon', known ? 'known' : '', selected ? 'on' : ''].filter(Boolean).join(' ');
+  return L.divIcon({
+    className: cls, iconSize: [size, size], iconAnchor: [size / 2, size / 2],
+    html: `<svg viewBox="0 0 24 24" width="${size}" height="${size}" style="transform:rotate(${Math.round(j.track || 0)}deg)" aria-hidden="true"><path d="${PLANE}"/></svg>`
+  });
+}
+
+function AirportPicker({ value, onPick }) {
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const list = useMemo(() => suggestAirports(q, 8), [q]);
+  return (
+    <div className="ss ss-compact jets-picker">
+      <div className="ss-box">
+        <input aria-label="Centre de la carte (aéroport ou ville)" value={open ? q : airportLabel(value)} placeholder={open ? airportLabel(value) : 'Aéroport ou ville'}
+          onFocus={() => { setOpen(true); setQ(''); }} onBlur={() => setOpen(false)} onChange={e => setQ(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') { const a = list[0] || findAirport(q); if (a) { onPick(a); e.currentTarget.blur(); } } if (e.key === 'Escape') e.currentTarget.blur(); }} />
+        {open && q.length > 1 && <ul className="ss-list" role="listbox">
+          {list.length ? list.map(a => <li key={a.code} role="option" aria-selected="false" onMouseDown={e => { e.preventDefault(); onPick(a); e.currentTarget.closest('.ss')?.querySelector('input')?.blur(); }}>{airportLabel(a)} <span className="sub">{a.name}</span></li>)
+            : <li className="ss-none">Aucun aéroport</li>}
+        </ul>}
+      </div>
+    </div>
+  );
+}
+
+export default function JetsAround() {
+  const { data, notify } = useApp();
+  const saved = useRef(loadPrefs()).current;
+  const [center, setCenter] = useState(() => (saved.center && { ...saved.center }) || findAirport(saved.code || 'LFPB'));
+  const [nm, setNm] = useState(RADII.includes(saved.nm) ? saved.nm : 150);
+  const [mode, setMode] = useState(saved.mode === 'mine' ? 'mine' : 'zone');
+  const [ground, setGround] = useState(!!saved.ground);
+  const [jets, setJets] = useState([]);
+  const [status, setStatus] = useState({ state: 'loading' });
+  const [selected, setSelected] = useState(null);
+  const [tick, setTick] = useState(0);
+  const trails = useRef(new Map());
+  const known = useMemo(() => knownRegistrations(data), [data]);
+  const regs = useMemo(() => [...known.values()].map(k => k.registration).filter(Boolean), [known]);
+
+  useEffect(() => { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ center: center && { code: center.code, self: center.self, iata: center.iata, name: center.name, city: center.city, country: center.country, lat: center.lat, lon: center.lon }, nm, mode, ground })); } catch { /* ignore */ } }, [center, nm, mode, ground]);
+
+  // ---- Data: one request, then again every REFRESH_S seconds while the window is visible ----
+  const load = useCallback(async () => {
+    if (mode === 'mine' && !regs.length) { setJets([]); setStatus({ state: 'ok', at: new Date(), source: null }); return REFRESH_S; }
+    try {
+      const r = await fetchJets(mode === 'mine' ? { regs } : { lat: center.lat, lon: center.lon, nm }, getTraffic, { airborneOnly: !ground });
+      const now = Date.now();
+      for (const j of r.jets) {
+        const t = trails.current.get(j.hex) || [];
+        const last = t[t.length - 1];
+        if (!last || last[0] !== j.lat || last[1] !== j.lon) t.push([j.lat, j.lon]);
+        trails.current.set(j.hex, t.slice(-60));
+        j.at = now;
+      }
+      setJets(r.jets);
+      setStatus({ state: 'ok', at: new Date(), source: r.source });
+      return REFRESH_S;
+    } catch (e) {
+      setStatus(s => ({ ...s, state: 'error', message: e.message || String(e) }));
+      return RETRY_S;
+    }
+  }, [mode, regs, center, nm, ground]);
+
+  useEffect(() => {
+    let stop = false, timer = null;
+    setStatus(s => ({ ...s, state: s.at ? 'refresh' : 'loading' }));
+    const loop = async () => {
+      if (stop) return;
+      if (document.hidden) { timer = setTimeout(loop, 5000); return; }
+      const wait = await load();
+      if (!stop) timer = setTimeout(loop, wait * 1000);
+    };
+    loop();
+    return () => { stop = true; clearTimeout(timer); };
+  }, [load, tick]);
+  useEffect(() => { trails.current.clear(); setSelected(null); }, [mode, center, nm]);
+
+  // Seconds since the last update, for the status line.
+  const [, setNow] = useState(0);
+  useEffect(() => { const t = setInterval(() => setNow(n => n + 1), 1000); return () => clearInterval(t); }, []);
+
+  const rows = useMemo(() => jets.map(j => {
+    const near = nearestAirport(j.lat, j.lon);
+    return { ...j, known: matchKnown(j, known), dist: mode === 'zone' && center ? distanceNm(center, j) : null, near };
+  }).sort((a, b) => (b.known ? 1 : 0) - (a.known ? 1 : 0) || (a.dist ?? 0) - (b.dist ?? 0) || a.reg.localeCompare(b.reg)), [jets, known, center, mode]);
+  const sel = rows.find(r => r.hex === selected) || null;
+
+  // ---- Map ----
+  const box = useRef(null);
+  const map = useRef(null);
+  const layers = useRef({});
+  useEffect(() => {
+    const m = L.map(box.current, { preferCanvas: true, zoomControl: true, worldCopyJump: true, minZoom: 2, maxZoom: 11, attributionControl: true });
+    m.attributionControl.setPrefix(false);
+    m.attributionControl.addAttribution('Fond de carte : Natural Earth');
+    map.current = m;
+    layers.current.zone = L.layerGroup().addTo(m);
+    layers.current.trails = L.layerGroup().addTo(m);
+    layers.current.jets = L.layerGroup().addTo(m);
+    layers.current.airports = L.layerGroup();
+    m.setView(center ? [center.lat, center.lon] : [30, 5], 6);
+    // Countries drawn from Natural Earth (public domain), bundled: no map tiles to download.
+    let alive = true;
+    Promise.all([import('world-atlas/countries-50m.json'), import('topojson-client')]).then(([topo, { feature, mesh }]) => {
+      if (!alive) return;
+      const t = topo.default || topo;
+      L.geoJSON(feature(t, t.objects.countries), { style: { stroke: false, fillColor: '#ffffff', fillOpacity: 1 }, interactive: false }).addTo(m).bringToBack();
+      L.geoJSON(mesh(t, t.objects.countries, (a, b) => a !== b), { style: { color: '#c9c9cf', weight: 0.8, fill: false }, interactive: false }).addTo(m);
+      for (const k of ['zone', 'trails', 'jets']) { layers.current[k].remove(); layers.current[k].addTo(m); }
+    });
+    // Large airports, shown once zoomed in enough to read them.
+    const big = AIRPORT_ROWS.filter(a => a.large);
+    const drawAirports = () => {
+      const g = layers.current.airports;
+      g.clearLayers();
+      if (m.getZoom() < 6) { g.remove(); return; }
+      const b = m.getBounds().pad(0.2);
+      for (const a of big) if (b.contains([a.lat, a.lon])) L.circleMarker([a.lat, a.lon], { radius: 3, color: '#71717a', weight: 1, fillColor: '#ffffff', fillOpacity: 1, interactive: true })
+        .bindTooltip(`${a.code}${a.iata ? ' / ' + a.iata : ''} · ${a.city || a.name}`, { direction: 'top', offset: [0, -4], className: 'jets-tip' }).addTo(g);
+      g.addTo(m);
+      layers.current.jets.remove(); layers.current.jets.addTo(m);
+    };
+    m.on('moveend zoomend', drawAirports);
+    drawAirports();
+    const ro = new ResizeObserver(() => m.invalidateSize());
+    ro.observe(box.current);
+    return () => { alive = false; ro.disconnect(); m.remove(); map.current = null; };
+  }, []);
+
+  // Zone: centre and radius circle; the view fits the circle when they change.
+  useEffect(() => {
+    const m = map.current, g = layers.current.zone;
+    if (!m) return;
+    g.clearLayers();
+    if (mode !== 'zone' || !center) return;
+    const c = L.circle([center.lat, center.lon], { radius: nm * 1852, color: '#d0112b', weight: 1.2, dashArray: '4 6', fill: true, fillColor: '#d0112b', fillOpacity: 0.03, interactive: false }).addTo(g);
+    L.circleMarker([center.lat, center.lon], { radius: 5, color: '#d0112b', weight: 2, fillColor: '#ffffff', fillOpacity: 1 }).bindTooltip(airportLabel(center), { className: 'jets-tip' }).addTo(g);
+    m.fitBounds(c.getBounds(), { padding: [20, 20] });
+  }, [center, nm, mode]);
+
+  // Jets and their trails.
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const gj = layers.current.jets, gt = layers.current.trails;
+    gj.clearLayers(); gt.clearLayers();
+    for (const j of rows) {
+      const isSel = j.hex === selected;
+      const t = trails.current.get(j.hex);
+      if (t && t.length > 1) L.polyline(t, { color: j.known ? '#8c0b1d' : '#d0112b', weight: isSel ? 2.5 : 1.5, opacity: isSel ? 0.9 : 0.45, interactive: false }).addTo(gt);
+      L.marker([j.lat, j.lon], { icon: planeIcon(j, { known: !!j.known, selected: isSel }), keyboard: false, zIndexOffset: isSel ? 1000 : j.known ? 500 : 0 })
+        .bindTooltip(`${j.callsign || j.reg || j.hex.toUpperCase()} · ${j.typeLabel}`, { direction: 'top', offset: [0, -12], className: 'jets-tip' })
+        .on('click', () => setSelected(j.hex)).addTo(gj);
+    }
+  }, [rows, selected]);
+
+  const focus = j => { setSelected(j.hex); map.current?.setView([j.lat, j.lon], Math.max(map.current.getZoom(), 7)); };
+  // « Mes appareils » : once, when that mode opens, the view takes in every aircraft found.
+  const fitPending = useRef(false);
+  useEffect(() => { fitPending.current = mode === 'mine'; }, [mode]);
+  useEffect(() => {
+    if (!fitPending.current || !rows.length || !map.current) return;
+    fitPending.current = false;
+    map.current.fitBounds(L.latLngBounds(rows.map(r => [r.lat, r.lon])).pad(0.3), { maxZoom: 7 });
+  }, [rows]);
+
+  const locate = () => {
+    if (!navigator.geolocation) { notify('Position indisponible : choisissez un aéroport.'); return; }
+    navigator.geolocation.getCurrentPosition(
+      p => { const near = nearestAirport(p.coords.latitude, p.coords.longitude, { large: false }); setCenter({ code: '', self: true, name: near ? `près de ${near.airport.code}` : '', city: 'Ma position', lat: p.coords.latitude, lon: p.coords.longitude }); setMode('zone'); },
+      () => notify('Position indisponible : choisissez un aéroport.'), { timeout: 8000, maximumAge: 600000 });
+  };
+
+  const ago = status.at ? Math.max(0, Math.round((Date.now() - status.at) / 1000)) : null;
+  const knownCount = rows.filter(r => r.known).length;
+  const source = status.source;
+
+  return (
+    <div className="jets">
+      <Head title="Jet autour de moi" kpis={[
+        { label: ground ? 'Jets d’affaires (vol et sol)' : 'Jets d’affaires en vol', value: rows.length },
+        { label: 'Dans votre annuaire', value: knownCount },
+        { label: mode === 'zone' ? 'Rayon' : 'Immatriculations suivies', value: mode === 'zone' ? `${nm} NM` : regs.length }
+      ]} />
+
+      <div className="jets-bar">
+        <div className="seg" role="group" aria-label="Que montrer">
+          <button aria-pressed={mode === 'zone'} onClick={() => setMode('zone')}>Autour d’un lieu</button>
+          <button aria-pressed={mode === 'mine'} onClick={() => setMode('mine')}>Mes appareils dans le monde</button>
+        </div>
+        {mode === 'zone' && <>
+          <AirportPicker value={center} onPick={a => setCenter(a)} />
+          <button className="btn ghost small" onClick={locate} title="Centrer sur votre position"><Icon name="pin" size={14} />Ma position</button>
+          <div className="seg" role="group" aria-label="Rayon">
+            {RADII.map(r => <button key={r} aria-pressed={nm === r} onClick={() => setNm(r)}>{r} NM</button>)}
+          </div>
+        </>}
+        <label className="jets-check"><input type="checkbox" checked={ground} onChange={e => setGround(e.target.checked)} /> Inclure les jets au sol</label>
+      </div>
+      {mode === 'zone' && <div className="jets-presets" aria-label="Lieux rapides">
+        {PRESETS.map(c => findAirport(c)).filter(Boolean).map(a => <button key={a.code} className={'jets-preset' + (center?.code === a.code ? ' on' : '')} onClick={() => setCenter(a)}>{a.city?.split(/[\s/(-]/)[0] || a.code} <span className="chip">{a.code}</span></button>)}
+      </div>}
+
+      <div className="jets-body">
+        <div className="jets-map-wrap">
+          <div ref={box} className="jets-map" role="region" aria-label="Carte des jets d'affaires" />
+          <div className="jets-status" role="status">
+            <span className={'jets-dot ' + (status.state === 'error' ? 'bad' : status.state === 'ok' ? 'ok' : '')} />
+            {status.state === 'loading' ? 'Recherche des jets…'
+              : status.state === 'error' ? status.message
+              : `Mis à jour il y a ${ago ?? 0} s${source ? ` · données ${source.label}` : ''}`}
+            <button className="btn ghost small" onClick={() => setTick(t => t + 1)} title="Actualiser maintenant">Actualiser</button>
+          </div>
+        </div>
+
+        <aside className="jets-list panel" aria-label="Liste des jets">
+          {sel && <div className="jets-detail">
+            <div className="jets-detail-head">
+              <div><b className="mono">{sel.callsign || sel.reg || sel.hex.toUpperCase()}</b> <span className="sub">{sel.reg}</span></div>
+              <button className="jets-x" aria-label="Fermer la fiche" onClick={() => setSelected(null)}><Icon name="x" size={16} /></button>
+            </div>
+            <div className="jets-type">{sel.typeLabel}{sel.size ? <span className="sub"> · {sel.size}</span> : null}</div>
+            {sel.known && <div className="jets-known">Dans votre annuaire : {[sel.known.operator, sel.known.label].filter(Boolean).join(' · ')}</div>}
+            {sel.owner && <div className="sub">Exploitant déclaré : {sel.owner}</div>}
+            <dl className="jets-facts">
+              <dt>Altitude</dt><dd>{altitudeLabel(sel)}{trendLabel(sel) ? ` · ${trendLabel(sel)}` : ''}</dd>
+              <dt>Vitesse sol</dt><dd>{sel.speedKts != null ? `${sel.speedKts} kt` : '—'}</dd>
+              <dt>Cap</dt><dd>{sel.track != null ? `${Math.round(sel.track)}°` : '—'}</dd>
+              <dt>Position</dt><dd>{sel.near ? `${sel.near.km} km de ${sel.near.airport.code} (${sel.near.airport.city || sel.near.airport.name})` : `${sel.lat.toFixed(2)}, ${sel.lon.toFixed(2)}`}</dd>
+              {sel.dist != null && <><dt>Distance du centre</dt><dd>{Math.round(sel.dist)} NM</dd></>}
+              {sel.squawk && <><dt>Transpondeur</dt><dd className="mono">{sel.squawk}</dd></>}
+            </dl>
+            <button className="btn ghost small" onClick={() => api.openExternal(`https://globe.airplanes.live/?icao=${sel.hex}`)}>Voir la trajectoire complète</button>
+          </div>}
+
+          {mode === 'mine' && !regs.length
+            ? <div className="jets-empty"><b>Aucune immatriculation enregistrée.</b><p className="sub">Ajoutez l'immatriculation des appareils dans Flotte (« Voir les appareils ») pour les suivre ici, où qu'ils volent.</p></div>
+            : !rows.length && status.state !== 'loading'
+              ? <div className="jets-empty"><b>{status.state === 'error' ? 'Données indisponibles' : 'Aucun jet d’affaires pour le moment'}</b><p className="sub">{status.state === 'error' ? status.message : mode === 'zone' ? 'Élargissez le rayon ou choisissez un autre lieu.' : 'Aucun de vos appareils ne transmet sa position en ce moment.'}</p></div>
+              : <ul className="jets-rows">
+                {rows.map(j => (
+                  <li key={j.hex}>
+                    <button className={'jets-row' + (j.hex === selected ? ' on' : '')} onClick={() => focus(j)}>
+                      <span className="jets-row-top"><b className="mono">{j.callsign || j.reg || j.hex.toUpperCase()}</b><span className="chip">{altitudeLabel(j)}{j.speedKts != null ? ` · ${j.speedKts} kt` : ''}</span></span>
+                      <span className="jets-row-type">{j.typeLabel}{j.reg && j.callsign ? <span className="sub"> · {j.reg}</span> : null}</span>
+                      <span className="sub">{j.near ? `Près de ${j.near.airport.code} · ${j.near.airport.city || j.near.airport.name}` : ''}{j.dist != null ? ` · ${Math.round(j.dist)} NM du centre` : ''}</span>
+                      {j.known && <span className="jets-known">Annuaire : {j.known.operator || j.known.label}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>}
+          <p className="jets-note sub">Positions ADS-B publiques ({SOURCES.map(s => s.label).join(', ')}), sans garantie. Les vols qui masquent leur identité ou volent hors couverture n'apparaissent pas.</p>
+        </aside>
+      </div>
+    </div>
+  );
+}

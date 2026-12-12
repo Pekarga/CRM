@@ -40,7 +40,7 @@ function AirportPicker({ value, onPick }) {
           onFocus={() => { setOpen(true); setQ(''); }} onBlur={() => setOpen(false)} onChange={e => setQ(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') { const a = list[0] || findAirport(q); if (a) { onPick(a); e.currentTarget.blur(); } } if (e.key === 'Escape') e.currentTarget.blur(); }} />
         {open && q.length > 1 && <ul className="ss-list" role="listbox">
-          {list.length ? list.map(a => <li key={a.code} role="option" aria-selected="false" onMouseDown={e => { e.preventDefault(); onPick(a); e.currentTarget.closest('.ss')?.querySelector('input')?.blur(); }}>{airportLabel(a)} <span className="sub">{a.name}</span></li>)
+          {list.length ? list.map(a => <li key={a.code} role="option" aria-selected="false" onMouseDown={e => { e.preventDefault(); onPick(a); e.currentTarget.closest('.ss')?.querySelector('input')?.blur(); }}><span className="ja-code">{airportLabel(a)}</span><span className="sub">{a.name}{a.country ? ` · ${a.country}` : ''}</span></li>)
             : <li className="ss-none">Aucun aéroport</li>}
         </ul>}
       </div>

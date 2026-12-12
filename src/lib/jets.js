@@ -201,3 +201,77 @@ export function trendLabel(j) {
   if (j.vsFpm < -300) return 'En descente';
   return 'En croisière';
 }
+
+// ---- Full trajectory of one aircraft (today's trace, readsb « trace_full » files) ----
+// Same open networks; adsb.lol first: its data is published under the ODbL open licence.
+export const TRACE_HOSTS = ['globe.adsb.lol', 'globe.airplanes.live', 'globe.adsb.fi'];
+export const traceUrls = hex => {
+  const h = String(hex || '').toLowerCase().replace(/[^0-9a-f]/g, '');
+  return h.length === 6 ? TRACE_HOSTS.map(host => `https://${host}/data/traces/${h.slice(-2)}/trace_full_${h}.json`) : [];
+};
+
+const NEW_LEG = 2;
+const GAP_S = 30 * 60; // half an hour without a position: another flight
+
+// Trace JSON → the legs of the day; each point { t (ms), lat, lon, alt (ft, 0 on ground), ground }.
+export function parseTrace(json) {
+  if (!json || !Array.isArray(json.trace) || !Number.isFinite(+json.timestamp)) throw new Error('Trajectoire illisible.');
+  const legs = [];
+  let leg = null, prev = null;
+  for (const p of json.trace) {
+    if (!Array.isArray(p) || !Number.isFinite(+p[1]) || !Number.isFinite(+p[2])) continue;
+    const t = (+json.timestamp + (+p[0] || 0)) * 1000;
+    const ground = p[3] === 'ground';
+    const alt = ground ? 0 : Number.isFinite(+p[3]) && p[3] !== null ? +p[3] : prev?.alt ?? null;
+    const pt = { t, lat: +p[1], lon: +p[2], alt, ground };
+    if (!leg || ((+p[6] || 0) & NEW_LEG) || (prev && (t - prev.t) / 1000 > GAP_S)) { leg = []; legs.push(leg); }
+    leg.push(pt);
+    prev = pt;
+  }
+  return legs.filter(l => l.length > 1);
+}
+
+// The flight in progress: the last leg, without the taxiing before take-off.
+export function currentLeg(legs) {
+  const leg = legs[legs.length - 1] || [];
+  const firstAir = leg.findIndex(p => !p.ground);
+  return firstAir > 0 ? leg.slice(firstAir - 1) : leg;
+}
+
+export async function fetchTrace(hex, getJson) {
+  for (const url of traceUrls(hex)) {
+    try { return { legs: parseTrace(await getJson(url)), host: new URL(url).hostname }; } catch { /* next network */ }
+  }
+  throw new Error('Trajectoire indisponible pour ce vol.');
+}
+
+// Colour of a trace segment by altitude, from orange near the ground to violet at FL400+.
+export const ALT_STOPS = [[0, '#f28c28'], [5000, '#e0c000'], [10000, '#52b947'], [20000, '#1fb3c4'], [30000, '#2f6fde'], [40000, '#a03ad6']];
+export function altColor(ft) {
+  if (ft == null) return '#9a9aa2';
+  const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  for (let i = 1; i < ALT_STOPS.length; i++) {
+    const [a0, c0] = ALT_STOPS[i - 1], [a1, c1] = ALT_STOPS[i];
+    if (ft <= a1) {
+      const k = Math.max(0, (ft - a0) / (a1 - a0)), x = hex(c0), y = hex(c1);
+      return '#' + x.map((v, j) => Math.round(v + (y[j] - v) * k).toString(16).padStart(2, '0')).join('');
+    }
+  }
+  return ALT_STOPS[ALT_STOPS.length - 1][1];
+}
+
+// Consecutive points grouped by colour band, so the map draws a few dozen lines, not thousands.
+export function colouredRuns(points, band = 1000) {
+  const runs = [];
+  let cur = null;
+  for (const p of points) {
+    const key = p.alt == null ? -1 : Math.round(p.alt / band);
+    if (!cur || cur.key !== key) {
+      const start = cur ? [cur.path[cur.path.length - 1]] : [];
+      cur = { key, color: altColor(p.alt == null ? null : key * band), path: [...start] };
+      runs.push(cur);
+    }
+    cur.path.push([p.lat, p.lon]);
+  }
+  return runs.filter(r => r.path.length > 1).map(({ color, path }) => ({ color, path }));
+}

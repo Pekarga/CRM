@@ -81,3 +81,34 @@ test('distance et aéroport le plus proche', () => {
   const n = nearestAirport(48.969, 2.441);
   assert.equal(n.airport.code, 'LFPB'); assert.ok(n.km < 3);
 });
+
+test('trajectoire : jambes du jour, vol en cours, couleurs par altitude', async () => {
+  const { parseTrace, currentLeg, traceUrls, fetchTrace, altColor, colouredRuns, TRACE_HOSTS } = await import('../src/lib/jets.js');
+  assert.equal(traceUrls('3C6DD8')[0], 'https://globe.adsb.lol/data/traces/d8/trace_full_3c6dd8.json');
+  assert.deepEqual(traceUrls('nope'), []);
+  const json = { icao: '3c6dd8', timestamp: 1765500000, trace: [
+    [0, 46.23, 6.10, 'ground', 5, 0, 0], [60, 46.24, 6.11, 1500, 150, 300, 0], [600, 47.5, 4.5, 35000, 420, 300, 0],
+    [7200, 48.97, 2.44, 'ground', 10, 0, 0],                       // landed at LFPB
+    [9000, 48.97, 2.44, 'ground', 0, 0, 2], [9100, 48.98, 2.45, 'ground', 12, 0, 0], [9200, 49.0, 2.5, 2500, 170, 30, 0], [9800, 50.2, 3.5, 24000, 400, 30, 0]
+  ] };
+  const legs = parseTrace(json);
+  assert.equal(legs.length, 2);
+  const cur = currentLeg(legs);
+  assert.equal(cur[0].ground, true); assert.equal(cur[1].alt, 2500); assert.equal(cur.length, 3, 'le roulage avant décollage est retiré');
+  assert.equal(cur[0].t, (1765500000 + 9100) * 1000);
+  const runs = colouredRuns(cur);
+  assert.ok(runs.length >= 2); assert.deepEqual(runs[0].path[runs[0].path.length - 1], runs[1].path[0], 'les segments se touchent');
+  assert.equal(altColor(0), '#f28c28'); assert.equal(altColor(45000), '#a03ad6'); assert.match(altColor(15000), /^#[0-9a-f]{6}$/);
+  const tried = [];
+  const r = await fetchTrace('3c6dd8', async u => { tried.push(new URL(u).hostname); if (tried.length === 1) throw new Error('x'); return json; });
+  assert.deepEqual(tried, TRACE_HOSTS.slice(0, 2)); assert.equal(r.host, TRACE_HOSTS[1]);
+  await assert.rejects(fetchTrace('3c6dd8', async () => { throw new Error('x'); }), /indisponible/);
+  assert.throws(() => parseTrace({ trace: 'x' }), /illisible/);
+});
+
+test('les hôtes des trajectoires sont autorisés dans l’app et le serveur', async () => {
+  const { TRACE_HOSTS } = await import('../src/lib/jets.js');
+  const main = readFileSync(new URL('../electron/main.cjs', import.meta.url), 'utf8');
+  const php = readFileSync(new URL('../web/api.php', import.meta.url), 'utf8');
+  for (const h of TRACE_HOSTS) { assert.ok(main.includes(`'${h}'`), `main.cjs ${h}`); assert.ok(php.includes(`'${h}'`), `api.php ${h}`); }
+});

@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useApp } from '../App.jsx';
-import { api, getTraffic } from '../lib/api.js';
+import { getTraffic } from '../lib/api.js';
 import { Head } from '../components/ui.jsx';
 import { Icon } from '../components/Icon.jsx';
-import { fetchJets, distanceNm, knownRegistrations, matchKnown, altitudeLabel, trendLabel, SOURCES } from '../lib/jets.js';
+import { fetchTrace, currentLeg, colouredRuns, ALT_STOPS, fetchJets, distanceNm, knownRegistrations, matchKnown, altitudeLabel, trendLabel, SOURCES } from '../lib/jets.js';
 import { findAirport, suggestAirports, airportLabel as codeLabel, nearestAirport, AIRPORT_ROWS } from '../lib/search.js';
 
 const airportLabel = a => !a ? '' : a.self ? `Ma position${a.name ? ' (' + a.name + ')' : ''}` : codeLabel(a);
@@ -15,6 +15,21 @@ const REFRESH_S = 20;          // the networks allow one request per second; 20 
 const RETRY_S = 60;
 const RADII = [50, 100, 150, 250];
 const PRESETS = ['LFPB', 'LSGG', 'LFMN', 'GMMN', 'GOBD', 'DIAP', 'DFFD', 'OMDB'];
+
+// Map backgrounds. OpenStreetMap and OpenTopoMap are free community maps (attribution
+// required, no bulk download); « Simple » is the bundled outline map and works offline.
+const BASEMAPS = {
+  plan: { label: 'Plan', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max: 13,
+    attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs OpenStreetMap</a>' },
+  sombre: { label: 'Plan sombre', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max: 13, className: 'jets-tiles-dim',
+    attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs OpenStreetMap</a>' },
+  relief: { label: 'Relief', url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', max: 13, subdomains: 'abc',
+    attribution: '© contributeurs OpenStreetMap, SRTM · style <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)' },
+  simple: { label: 'Simple', url: null, max: 11, attribution: '' }
+};
+const TRACE_REFRESH_MS = 60000;
+const hhmm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const duration = ms => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 
 const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch { return {}; } };
 
@@ -55,6 +70,8 @@ export default function JetsAround() {
   const [nm, setNm] = useState(RADII.includes(saved.nm) ? saved.nm : 150);
   const [mode, setMode] = useState(saved.mode === 'mine' ? 'mine' : 'zone');
   const [ground, setGround] = useState(!!saved.ground);
+  const [basemap, setBasemap] = useState(BASEMAPS[saved.basemap] ? saved.basemap : 'plan');
+  const [trace, setTrace] = useState(null); // { hex, points, at, host } | { hex, error } | { hex, loading }
   const [jets, setJets] = useState([]);
   const [status, setStatus] = useState({ state: 'loading' });
   const [selected, setSelected] = useState(null);
@@ -63,7 +80,7 @@ export default function JetsAround() {
   const known = useMemo(() => knownRegistrations(data), [data]);
   const regs = useMemo(() => [...known.values()].map(k => k.registration).filter(Boolean), [known]);
 
-  useEffect(() => { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ center: center && { code: center.code, self: center.self, iata: center.iata, name: center.name, city: center.city, country: center.country, lat: center.lat, lon: center.lon }, nm, mode, ground })); } catch { /* ignore */ } }, [center, nm, mode, ground]);
+  useEffect(() => { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ center: center && { code: center.code, self: center.self, iata: center.iata, name: center.name, city: center.city, country: center.country, lat: center.lat, lon: center.lon }, nm, mode, ground, basemap })); } catch { /* ignore */ } }, [center, nm, mode, ground, basemap]);
 
   // ---- Data: one request, then again every REFRESH_S seconds while the window is visible ----
   const load = useCallback(async () => {
@@ -116,10 +133,12 @@ export default function JetsAround() {
   const map = useRef(null);
   const layers = useRef({});
   useEffect(() => {
-    const m = L.map(box.current, { preferCanvas: true, zoomControl: true, worldCopyJump: true, minZoom: 2, maxZoom: 11, attributionControl: true });
+    const m = L.map(box.current, { preferCanvas: true, zoomControl: true, worldCopyJump: true, minZoom: 2, maxZoom: 13, attributionControl: true });
     m.attributionControl.setPrefix(false);
-    m.attributionControl.addAttribution('Fond de carte : Natural Earth');
+    // The outline map sits under the tiles: it shows while they load, and offline.
+    m.createPane('base').style.zIndex = 150;
     map.current = m;
+    layers.current.trace = L.layerGroup().addTo(m);
     layers.current.zone = L.layerGroup().addTo(m);
     layers.current.trails = L.layerGroup().addTo(m);
     layers.current.jets = L.layerGroup().addTo(m);
@@ -130,16 +149,16 @@ export default function JetsAround() {
     Promise.all([import('world-atlas/countries-50m.json'), import('topojson-client')]).then(([topo, { feature, mesh }]) => {
       if (!alive) return;
       const t = topo.default || topo;
-      L.geoJSON(feature(t, t.objects.countries), { style: { stroke: false, fillColor: '#ffffff', fillOpacity: 1 }, interactive: false }).addTo(m).bringToBack();
-      L.geoJSON(mesh(t, t.objects.countries, (a, b) => a !== b), { style: { color: '#c9c9cf', weight: 0.8, fill: false }, interactive: false }).addTo(m);
-      for (const k of ['zone', 'trails', 'jets']) { layers.current[k].remove(); layers.current[k].addTo(m); }
+      const r = L.svg({ pane: 'base' });
+      L.geoJSON(feature(t, t.objects.countries), { pane: 'base', renderer: r, style: { stroke: false, fillColor: '#ffffff', fillOpacity: 1 }, interactive: false }).addTo(m);
+      L.geoJSON(mesh(t, t.objects.countries, (a, b) => a !== b), { pane: 'base', renderer: r, style: { color: '#c9c9cf', weight: 0.8, fill: false }, interactive: false }).addTo(m);
     });
     // Large airports, shown once zoomed in enough to read them.
     const big = AIRPORT_ROWS.filter(a => a.large);
     const drawAirports = () => {
       const g = layers.current.airports;
       g.clearLayers();
-      if (m.getZoom() < 6) { g.remove(); return; }
+      if (m.getZoom() < 6 || m.getZoom() > 9) { g.remove(); return; }
       const b = m.getBounds().pad(0.2);
       for (const a of big) if (b.contains([a.lat, a.lon])) L.circleMarker([a.lat, a.lon], { radius: 3, color: '#71717a', weight: 1, fillColor: '#ffffff', fillOpacity: 1, interactive: true })
         .bindTooltip(`${a.code}${a.iata ? ' / ' + a.iata : ''} · ${a.city || a.name}`, { direction: 'top', offset: [0, -4], className: 'jets-tip' }).addTo(g);
@@ -152,6 +171,56 @@ export default function JetsAround() {
     ro.observe(box.current);
     return () => { alive = false; ro.disconnect(); m.remove(); map.current = null; };
   }, []);
+
+  // Background map.
+  useEffect(() => {
+    const m = map.current, b = BASEMAPS[basemap];
+    if (!m) return;
+    layers.current.tiles?.remove();
+    layers.current.tiles = b.url ? L.tileLayer(b.url, { maxZoom: b.max, subdomains: b.subdomains || 'abc', attribution: b.attribution, className: b.className || '', crossOrigin: false }).addTo(m) : null;
+    m.attributionControl.removeAttribution('Fond de carte : Natural Earth');
+    if (!b.url) m.attributionControl.addAttribution('Fond de carte : Natural Earth');
+    m.setMaxZoom(b.max);
+  }, [basemap]);
+
+  // Today's full trajectory of the selected jet, fetched on selection and once a minute after.
+  useEffect(() => {
+    if (!selected) { setTrace(null); return; }
+    let stop = false;
+    const get = () => fetchTrace(selected, getTraffic)
+      .then(r => { if (!stop) setTrace({ hex: selected, points: currentLeg(r.legs), at: Date.now(), host: r.host }); })
+      .catch(e => { if (!stop) setTrace(t => t?.hex === selected && t.points ? t : { hex: selected, error: e.message }); });
+    setTrace(t => t?.hex === selected ? t : { hex: selected, loading: true });
+    get();
+    const timer = setInterval(get, TRACE_REFRESH_MS);
+    return () => { stop = true; clearInterval(timer); };
+  }, [selected]);
+
+  // First trajectory of a selection: the view takes in the whole trip.
+  const fitted = useRef(null);
+  useEffect(() => {
+    if (!trace?.points?.length || fitted.current === trace.hex || !map.current) return;
+    fitted.current = trace.hex;
+    const live = jets.find(j => j.hex === trace.hex);
+    map.current.fitBounds(L.latLngBounds([...trace.points.map(p => [p.lat, p.lon]), ...(live ? [[live.lat, live.lon]] : [])]).pad(0.1), { maxZoom: 9, animate: false, paddingTopLeft: [30, 60], paddingBottomRight: [30, 120] });
+  }, [trace, jets]);
+  useEffect(() => { if (!selected) fitted.current = null; }, [selected]);
+
+  // Draws the trajectory, coloured by altitude, joined to the live position.
+  useEffect(() => {
+    const g = layers.current.trace;
+    if (!g) return;
+    g.clearLayers();
+    if (!trace?.points?.length || trace.hex !== selected) return;
+    const runs = colouredRuns(trace.points);
+    const all = trace.points.map(p => [p.lat, p.lon]);
+    L.polyline(all, { color: '#ffffff', weight: 6, opacity: 0.8, interactive: false }).addTo(g);
+    for (const r of runs) L.polyline(r.path, { color: r.color, weight: 3.5, opacity: 1, interactive: false, lineCap: 'round' }).addTo(g);
+    const live = rows.find(r => r.hex === selected);
+    if (live) L.polyline([all[all.length - 1], [live.lat, live.lon]], { color: '#18181b', weight: 1.5, dashArray: '3 5', interactive: false }).addTo(g);
+    const dep = trace.points[0];
+    L.circleMarker([dep.lat, dep.lon], { radius: 4, color: '#18181b', weight: 2, fillColor: '#ffffff', fillOpacity: 1 }).bindTooltip(`Départ ${hhmm(dep.t)}`, { className: 'jets-tip' }).addTo(g);
+  }, [trace, selected, rows]);
 
   // Zone: centre and radius circle; the view fits the circle when they change.
   useEffect(() => {
@@ -173,14 +242,14 @@ export default function JetsAround() {
     for (const j of rows) {
       const isSel = j.hex === selected;
       const t = trails.current.get(j.hex);
-      if (t && t.length > 1) L.polyline(t, { color: j.known ? '#8c0b1d' : '#d0112b', weight: isSel ? 2.5 : 1.5, opacity: isSel ? 0.9 : 0.45, interactive: false }).addTo(gt);
+      if (t && t.length > 1 && !(isSel && trace?.points)) L.polyline(t, { color: j.known ? '#8c0b1d' : '#d0112b', weight: isSel ? 2.5 : 1.5, opacity: isSel ? 0.9 : 0.45, interactive: false }).addTo(gt);
       L.marker([j.lat, j.lon], { icon: planeIcon(j, { known: !!j.known, selected: isSel }), keyboard: false, zIndexOffset: isSel ? 1000 : j.known ? 500 : 0 })
         .bindTooltip(`${j.callsign || j.reg || j.hex.toUpperCase()} · ${j.typeLabel}`, { direction: 'top', offset: [0, -12], className: 'jets-tip' })
         .on('click', () => setSelected(j.hex)).addTo(gj);
     }
-  }, [rows, selected]);
+  }, [rows, selected, trace]);
 
-  const focus = j => { setSelected(j.hex); map.current?.setView([j.lat, j.lon], Math.max(map.current.getZoom(), 7)); };
+  const focus = j => { setSelected(j.hex); if (fitted.current !== j.hex) map.current?.setView([j.lat, j.lon], Math.max(map.current.getZoom(), 7), { animate: false }); };
   // « Mes appareils » : once, when that mode opens, the view takes in every aircraft found.
   const fitPending = useRef(false);
   useEffect(() => { fitPending.current = mode === 'mine'; }, [mode]);
@@ -237,6 +306,14 @@ export default function JetsAround() {
               : `Mis à jour il y a ${ago ?? 0} s${source ? ` · données ${source.label}` : ''}`}
             <button className="btn ghost small" onClick={() => setTick(t => t + 1)} title="Actualiser maintenant">Actualiser</button>
           </div>
+          <div className="jets-basemap seg" role="group" aria-label="Fond de carte">
+            {Object.entries(BASEMAPS).map(([k, b]) => <button key={k} aria-pressed={basemap === k} onClick={() => setBasemap(k)}>{b.label}</button>)}
+          </div>
+          {trace?.points && trace.hex === selected && <div className="jets-legend" aria-label="Couleur de la trajectoire selon l'altitude">
+            <span className="sub">Altitude</span>
+            <span className="jets-ramp" style={{ background: `linear-gradient(90deg, ${ALT_STOPS.map(([a, c]) => `${c} ${a / 400}%`).join(', ')})` }} />
+            <span className="jets-ramp-labels"><span>Sol</span><span>FL100</span><span>FL200</span><span>FL300</span><span>FL400</span></span>
+          </div>}
         </div>
 
         <aside className="jets-list panel" aria-label="Liste des jets">
@@ -248,6 +325,17 @@ export default function JetsAround() {
             <div className="jets-type">{sel.typeLabel}{sel.size ? <span className="sub"> · {sel.size}</span> : null}</div>
             {sel.known && <div className="jets-known">Dans votre annuaire : {[sel.known.operator, sel.known.label].filter(Boolean).join(' · ')}</div>}
             {sel.owner && <div className="sub">Exploitant déclaré : {sel.owner}</div>}
+            {(() => {
+              if (!trace || trace.hex !== sel.hex) return null;
+              if (trace.loading) return <div className="sub">Chargement de la trajectoire…</div>;
+              if (!trace.points) return <div className="sub">{trace.error} La trace s'affiche depuis l'ouverture de l'écran.</div>;
+              const d = trace.points[0], dn = nearestAirport(d.lat, d.lon);
+              const fromGround = d.ground || (d.alt != null && d.alt < 3000);
+              return <div className="jets-trip">
+                <div><span className="sub">Départ</span> <b>{fromGround && dn && dn.km < 15 ? `${dn.airport.code} · ${dn.airport.city || dn.airport.name}` : 'avant la couverture radar'}</b> <span className="sub">à {hhmm(d.t)}</span></div>
+                <div className="sub">En vol depuis {duration(Date.now() - d.t)} · trajet tracé par {trace.host.replace(/^globe\./, '')}</div>
+              </div>;
+            })()}
             <dl className="jets-facts">
               <dt>Altitude</dt><dd>{altitudeLabel(sel)}{trendLabel(sel) ? ` · ${trendLabel(sel)}` : ''}</dd>
               <dt>Vitesse sol</dt><dd>{sel.speedKts != null ? `${sel.speedKts} kt` : '—'}</dd>
@@ -256,7 +344,7 @@ export default function JetsAround() {
               {sel.dist != null && <><dt>Distance du centre</dt><dd>{Math.round(sel.dist)} NM</dd></>}
               {sel.squawk && <><dt>Transpondeur</dt><dd className="mono">{sel.squawk}</dd></>}
             </dl>
-            <button className="btn ghost small" onClick={() => api.openExternal(`https://globe.airplanes.live/?icao=${sel.hex}`)}>Voir la trajectoire complète</button>
+            {trace?.points && trace.hex === sel.hex && <button className="btn ghost small" onClick={() => map.current?.fitBounds(L.latLngBounds([...trace.points.map(p => [p.lat, p.lon]), [sel.lat, sel.lon]]).pad(0.1), { paddingTopLeft: [30, 60], paddingBottomRight: [30, 120] })}>Voir tout le trajet</button>}
           </div>}
 
           {mode === 'mine' && !regs.length

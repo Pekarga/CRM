@@ -221,18 +221,24 @@ if ($action === 'all') reply(with_data(function ($d) { return $d; }, false));
 // « Jet autour de moi » : live positions from the public ADS-B networks, fetched here because
 // a browser page cannot call them directly (no CORS). Only these hosts, only their v2 API.
 const TRAFFIC_HOSTS = ['api.airplanes.live', 'opendata.adsb.fi', 'api.adsb.lol'];
+const TRACE_HOSTS = ['globe.adsb.lol', 'globe.airplanes.live', 'globe.adsb.fi'];
 if ($action === 'traffic') {
     session_write_close();
     $url = (string) ($_GET['url'] ?? '');
     $p = parse_url($url);
-    if (!$p || ($p['scheme'] ?? '') !== 'https' || !in_array($p['host'] ?? '', TRAFFIC_HOSTS, true) || isset($p['port']) || isset($p['user'])
-        || !preg_match('#^/(api/)?v2/[A-Za-z0-9/.,_%-]+$#', $p['path'] ?? '') || isset($p['query'])) fail('Adresse refusée.', 400);
+    $host = $p['host'] ?? '';
+    $path = $p['path'] ?? '';
+    $api = in_array($host, TRAFFIC_HOSTS, true) && preg_match('#^/(api/)?v2/[A-Za-z0-9/.,_%-]+$#', $path);
+    $trace = in_array($host, TRACE_HOSTS, true) && preg_match('#^/data/traces/[0-9a-f]{2}/trace_(full|recent)_[0-9a-f]{6}\.json$#', $path);
+    if (!$p || ($p['scheme'] ?? '') !== 'https' || !($api || $trace) || isset($p['port']) || isset($p['user']) || isset($p['query'])) fail('Adresse refusée.', 400);
     $ctx = stream_context_create(['http' => ['timeout' => 10, 'ignore_errors' => true, 'header' => "User-Agent: OneSkyCRM\r\nAccept: application/json\r\n"]]);
     $raw = @file_get_contents($url, false, $ctx);
     $code = 0;
     foreach ($http_response_header ?? [] as $h) if (preg_match('#^HTTP/\S+\s+(\d{3})#', $h, $m)) $code = (int) $m[1];
     if ($raw === false || $code === 0) fail('Réseau ADS-B injoignable.', 502);
     if ($code !== 200) fail('Réseau ADS-B : erreur ' . $code, $code === 429 ? 429 : 502);
+    // Trace files are stored gzipped; some servers send them as is.
+    if (strncmp($raw, "\x1f\x8b", 2) === 0) $raw = (string) @gzdecode($raw);
     if (strlen($raw) > 8000000 || json_decode($raw) === null) fail('Réponse ADS-B invalide.', 502);
     echo $raw;
     exit;

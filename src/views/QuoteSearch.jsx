@@ -8,7 +8,7 @@ import { EMPTY_REQUEST, validateRequest, buildRequest, findClient, legLines, leg
 import { ModelCard } from './Fleet.jsx';
 import { QuoteEditor } from '../components/Quote.jsx';
 import { SearchSelect } from '../components/SearchSelect.jsx';
-import { estimateFlight, estimatedLines } from '../lib/estimate.js';
+import { estimateFlight, linesFromEstimate } from '../lib/estimate.js';
 
 const km = n => n.toLocaleString('fr-FR');
 const NM = 1.852;
@@ -94,7 +94,7 @@ export default function QuoteSearch() {
   };
   const makeQuote = r => {
     const currency = data.settings.displayCurrency;
-    const estimate = estimateFlight(data, { opAircraftId: r.aircraft.id, operatorId: r.op.id, typeKey: r.aircraft.typeKey }, tripLegs(), currency);
+    const estimate = estimateFlight(data, { opAircraftId: r.aircraft.id, operatorId: r.op.id, typeKey: r.aircraft.typeKey }, tripLegs(), currency, { pax });
     setQuote({
     date: today(), validityDays: 7, currency: data.settings.displayCurrency, status: 'Devis',
     dealId: saved?.dealId, clientId: saved?.clientId || known?.id || '',
@@ -107,7 +107,7 @@ export default function QuoteSearch() {
       return allLegs(f).map(l => ({ ...l, pax: l.pax || '' }));
     })(),
     notes: [isMulti && `Multi-destinations : ${legLines(f).join(' ; ')}.`, isReturn && `Aller-retour${f.returnDate ? ', retour le ' + formatDate(f.returnDate, true) : ''}.`, f.catering && 'Catering à bord inclus.'].filter(Boolean).join(' '),
-    lines: estimatedLines(estimate?.total),
+    lines: linesFromEstimate(estimate),
     estimate: estimate || undefined
   });
   };

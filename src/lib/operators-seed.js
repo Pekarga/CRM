@@ -1,6 +1,7 @@
 import { AFRICA_SEED } from './operators-africa.js';
 import { EUROPE_SEED } from './operators-europe.js';
 import { WORLD_SEED } from './operators-world.js';
+import { MIDDLE_EAST_SEED, applyOperatorUpdates } from './operators-update-2026-12.js';
 
 // Starting directory of real business aviation operators, built from public sources (December 2026).
 // Only facts read on the cited pages are filled in. Safety audits (ARGUS, Wyvern, IS-BAO) and prices
@@ -95,7 +96,7 @@ const FRANCE_AND_PARTNERS = [
   })
 ];
 
-export const OPERATOR_SEED = [...FRANCE_AND_PARTNERS, ...AFRICA_SEED, ...WORLD_SEED, ...EUROPE_SEED];
+export const OPERATOR_SEED = applyOperatorUpdates([...FRANCE_AND_PARTNERS, ...AFRICA_SEED, ...WORLD_SEED, ...MIDDLE_EAST_SEED, ...EUROPE_SEED]);
 
 // Market price ranges per hour, whole aircraft, from a broker's public guide. Not an operator's tariff.
 export const MARKET_RATES = {

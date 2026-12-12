@@ -8,7 +8,9 @@ const fbo = f => ({
 });
 const TODO = 'Téléphone et e-mail à compléter.';
 
-export const FBO_SEED = [
+import { FBO_NEW, applyFboUpdates } from './fbo-update-2026-12.js';
+
+const BASE_FBO_SEED = [
   // Afrique
   fbo({ name: 'Jetex Marrakech', network: 'Jetex', airport: 'GMMX / RAK', airportName: 'Marrakech Ménara', city: 'Marrakech', country: 'Maroc', hours: '24 h/24',
     services: 'Terminal VIP (premier d’Afrique du Nord), douane et immigration au FBO, salon exécutif, salon équipage, traiteur, conciergerie, carburant, hôtels équipage, transport VIP, permis de survol et d’atterrissage, maintenance, parking avions et voitures',
@@ -75,3 +77,5 @@ export const FBO_SEED = [
   fbo({ name: 'Líder Aviação Rio de Janeiro', network: 'Líder Aviação', airport: 'SBJR', airportName: 'Jacarepaguá', city: 'Rio de Janeiro', country: 'Brésil', notes: TODO,
     sources: [{ label: 'FlightAware, Líder Aviação SBJR', url: 'https://flightaware.com/resources/airport/SBJR/services/FBO/Lider_Aviação' }] })
 ];
+
+export const FBO_SEED = applyFboUpdates([...BASE_FBO_SEED, ...FBO_NEW]);

@@ -7,10 +7,11 @@
 const BJT = 'Business Jet Traveler, fiche technique';
 const PJCC = { label: 'Private Jet Card Comparisons, portée par appareil', url: 'https://privatejetcardcomparisons.com/compare/compare-aircrafts-by-range' };
 const FULL = 'portée tous sièges occupés';
+const PJCC_4PAX = 'portée max. avec 4 passagers (tous sièges occupés non publié)';
 const ALL_SEATS = 'portée IFR max., vitesse long-courrier, tous sièges occupés';
 
-const t = (key, label, category, rangeNm, seats, cruiseKts, source, basis = '', aliases = []) =>
-  ({ key, label, category, rangeNm, seats, cruiseKts, source, basis, aliases });
+const t = (key, label, category, rangeNm, seats, cruiseKts, source, basis = '', aliases = [], mtowT = null) =>
+  ({ key, label, category, rangeNm, seats, cruiseKts, source, basis, aliases, mtowT });
 
 export const AIRCRAFT_TYPES = [
   t('c510', 'Cessna Citation Mustang', 'Jet très léger', 718, 4, 340,
@@ -81,15 +82,25 @@ export const AIRCRAFT_TYPES = [
   t('kingair350', 'Beechcraft King Air 350', 'Turbopropulseur', null, 9, null, null, '', ['king air 350', '350i']),
   t('caravan', 'Cessna 208B Grand Caravan', 'Turbopropulseur', null, 12, null, null, '', ['caravan', '208b']),
   t('merlin', 'Fairchild Merlin (SA226)', 'Turbopropulseur', null, null, null, null, '', ['merlin', 'sa226']),
-  t('do328', 'Dornier 328', 'Turbopropulseur', null, 30, null, null, '', ['do328', 'dornier 328']),
-  t('erj145', 'Embraer ERJ-135 / 145', 'Gros porteur', null, 37, null, null, '', ['erj-145', 'erj-135', 'embraer 145']),
+  t('do328', 'Dornier 328', 'Turbopropulseur', null, 30, null, null, '', ['do328', 'dornier 328'], 14),
+  t('erj145', 'Embraer ERJ-135 / 145', 'Gros porteur', null, 37, null, null, '', ['erj-145', 'erj-135', 'embraer 145'], 22),
   t('b1900d', 'Beechcraft 1900 / 1900D', 'Turbopropulseur', 1279, 12, 280,
     { label: `${BJT} Beech 1900D`, url: 'https://www.bjtonline.com/node/11396' }, ALL_SEATS, ['1900d', 'beech 1900', 'beechcraft 1900']),
   t('atr72', 'ATR 72-500 / 72-600', 'Turbopropulseur', 758, 72, null,
-    { label: 'ATR, fiche ATR 72-600', url: 'https://www.atr-aircraft.com/wp-content/uploads/2020/07/Factsheets_-_ATR_72-600.pdf' }, 'avec le maximum de passagers (ATR 72-600)', ['atr 72', 'atr72', 'atr 72-600', 'atr 72-500']),
+    { label: 'ATR, fiche ATR 72-600', url: 'https://www.atr-aircraft.com/wp-content/uploads/2020/07/Factsheets_-_ATR_72-600.pdf' }, 'avec le maximum de passagers (ATR 72-600)', ['atr 72', 'atr72', 'atr 72-600', 'atr 72-500'], 23),
   t('e190', 'Embraer 190 (E190)', 'Gros porteur', 2400, 100, null,
-    { label: 'Embraer, fiche technique E190', url: 'https://www.embraercommercialaviation.com/wp-content/uploads/2017/02/Embraer_spec_190_web.pdf' }, 'version LR, tous sièges occupés, croisière longue portée, réserves usuelles', ['e190', 'embraer 190', 'erj-190', 'erj 190']),
-  t('bbj', 'Boeing Business Jet (BBJ1, 737-700)', 'Long-courrier', 6141, null, null, PJCC, FULL + ' ; BBJ2 : 5 644 NM, BBJ3 : 4 790 NM', ['bbj', 'bbj1', 'boeing business jet', '737-700'])
+    { label: 'Embraer, fiche technique E190', url: 'https://www.embraercommercialaviation.com/wp-content/uploads/2017/02/Embraer_spec_190_web.pdf' }, 'version LR, tous sièges occupés, croisière longue portée, réserves usuelles', ['e190', 'embraer 190', 'erj-190', 'erj 190'], 51.8),
+  t('bbj', 'Boeing Business Jet (BBJ1, 737-700)', 'Long-courrier', 6141, null, null, PJCC, FULL + ' ; BBJ2 : 5 644 NM, BBJ3 : 4 790 NM', ['bbj', 'bbj1', 'boeing business jet', '737-700'], 77.6),
+  // Added in December 2026 with the Middle East and European fleets (PJCC table, Conklin & de Decker figures).
+  t('g700', 'Gulfstream G700', 'Long-courrier', 7750, null, null, PJCC, PJCC_4PAX, ['g700', 'gulfstream g700']),
+  t('acj319', 'Airbus ACJ319 (A319CJ)', 'Long-courrier', 6100, null, null, PJCC, FULL + ' ; 4 passagers : 6 500 NM', ['acj319', 'a319cj', 'a319 cj', 'airbus a319', 'acj 319'], 75.5),
+  t('lineage1000', 'Embraer Lineage 1000 / 1000E', 'Long-courrier', 4198, null, null, PJCC, FULL + ' ; Lineage 1000E : 4 242 NM', ['lineage 1000', 'lineage1000'], 54.5),
+  t('cl605', 'Bombardier Challenger 605', 'Gros porteur', 3756, null, null, PJCC, FULL + ' ; 4 passagers : 4 123 NM', ['challenger 605', 'cl605', 'cl-605']),
+  t('cl850', 'Bombardier Challenger 850', 'Gros porteur', 2456, null, null, PJCC, FULL + ' ; 4 passagers : 3 096 NM', ['challenger 850', 'cl850', 'crj200 vip']),
+  t('legacy500', 'Embraer Legacy 500 / Praetor 600', 'Jet moyen supérieur', 2762, null, null, PJCC, FULL + ' (Legacy 500) ; 4 passagers : 3 167 NM', ['legacy 500', 'legacy500']),
+  t('h400xp', 'Hawker 400XP / Beechjet 400A', 'Jet léger', 1180, null, null, PJCC, FULL + ' ; 4 passagers : 1 519 NM', ['400xp', 'hawker 400', 'beechjet 400']),
+  t('cj4', 'Cessna Citation CJ4', 'Jet léger', 1667, null, null, PJCC, FULL + ' ; 4 passagers : 1 991 NM', ['cj4', '525c']),
+  t('hondajet', 'HondaJet (HA-420)', 'Jet très léger', 792, null, null, PJCC, FULL + ' ; 4 passagers : 1 188 NM', ['hondajet', 'ha-420', 'honda jet'])
 ];
 
 export const TYPE_BY_KEY = Object.fromEntries(AIRCRAFT_TYPES.map(x => [x.key, x]));

@@ -5,7 +5,7 @@
 // and never seen, the drawing by category is shown instead.
 // A photo the user adds for a model (settings.typePhotos) replaces it.
 
-const LICENSES = { "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/", "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/", "CC BY-SA 2.0": "https://creativecommons.org/licenses/by-sa/2.0/", "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/", "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 3.0 AU": "https://creativecommons.org/licenses/by-sa/3.0/au/", "CC BY-SA 3.0 DE": "https://creativecommons.org/licenses/by-sa/3.0/de/", "CC0": "https://creativecommons.org/publicdomain/zero/1.0/" };
+const LICENSES = { "CC BY 2.0": "https://creativecommons.org/licenses/by/2.0/", "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/", "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/", "CC BY-SA 2.0": "https://creativecommons.org/licenses/by-sa/2.0/", "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/", "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 3.0 AU": "https://creativecommons.org/licenses/by-sa/3.0/au/", "CC BY-SA 3.0 DE": "https://creativecommons.org/licenses/by-sa/3.0/de/", "CC0": "https://creativecommons.org/publicdomain/zero/1.0/" };
 
 const p = (file, path, author, license) => ({
   file, author, license, licenseUrl: LICENSES[license],
@@ -14,6 +14,33 @@ const p = (file, path, author, license) => ({
 });
 
 export const TYPE_PHOTOS = {
+  g700: p("Gulfstream G700 (53899688088).jpg",
+    "8/8e/Gulfstream_G700_%2853899688088%29.jpg/960px-Gulfstream_G700_%2853899688088%29.jpg",
+    "Airwolfhound from Hertfordshire, UK", "CC BY-SA 2.0"),
+  acj319: p("MJET Airbus ACJ319 OE-ICE exterior.jpg",
+    "7/71/MJET_Airbus_ACJ319_OE-ICE_exterior.jpg/960px-MJET_Airbus_ACJ319_OE-ICE_exterior.jpg",
+    "MJET GmbH", "CC BY 4.0"),
+  lineage1000: p("Embraer Lineage 1000 exterior facing left.jpg",
+    "a/a0/Embraer_Lineage_1000_exterior_facing_left.jpg/960px-Embraer_Lineage_1000_exterior_facing_left.jpg",
+    "JetRequest.com", "CC BY-SA 3.0"),
+  cl605: p("Bombardier CL605 Challenger LV-GVH.jpg",
+    "b/b8/Bombardier_CL605_Challenger_LV-GVH.jpg/960px-Bombardier_CL605_Challenger_LV-GVH.jpg",
+    "Mauricio V. Genta", "CC BY-SA 4.0"),
+  cl850: p("N702SJ Set Jet Bombardier Challenger 850 (cl-600-2b19) landing at San Diego San, March 2023.jpg",
+    "4/4b/N702SJ_Set_Jet_Bombardier_Challenger_850_%28cl-600-2b19%29_landing_at_San_Diego_San%2C_March_2023.jpg/960px-N702SJ_Set_Jet_Bombardier_Challenger_850_%28cl-600-2b19%29_landing_at_San_Diego_San%2C_March_2023.jpg",
+    "Piemags Aviation", "CC BY-SA 4.0"),
+  legacy500: p("Legacy 500 (28423256459).jpg",
+    "0/0c/Legacy_500_%2828423256459%29.jpg/960px-Legacy_500_%2828423256459%29.jpg",
+    "aamanatullah", "CC BY 2.0"),
+  h400xp: p("Hawker 400XP RK-501.jpg",
+    "6/63/Hawker_400XP_RK-501.jpg/960px-Hawker_400XP_RK-501.jpg",
+    "Jean Bon", "CC BY-SA 4.0"),
+  cj4: p("Cessna Citation CJ4 525C N194ME FDK MD1.jpg",
+    "c/c8/Cessna_Citation_CJ4_525C_N194ME_FDK_MD1.jpg/960px-Cessna_Citation_CJ4_525C_N194ME_FDK_MD1.jpg",
+    "Acroterion", "CC BY-SA 4.0"),
+  hondajet: p("Hamburg Airport Honda HA-420 HondaJet D-IVVV (DSC03385).jpg",
+    "8/8a/Hamburg_Airport_Honda_HA-420_HondaJet_D-IVVV_%28DSC03385%29.jpg/960px-Hamburg_Airport_Honda_HA-420_HondaJet_D-IVVV_%28DSC03385%29.jpg",
+    "MarcelX42", "CC BY-SA 4.0"),
   b1900d: p("Beechcraft 1900D Lanseria (7690045470).jpg",
     "f/fd/Beechcraft_1900D_Lanseria_%287690045470%29.jpg/960px-Beechcraft_1900D_Lanseria_%287690045470%29.jpg",
     "Aeroprints.com", "CC BY-SA 3.0"),

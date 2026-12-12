@@ -76,3 +76,31 @@ test('le Burkina Faso a ses compagnies, dont Kangala Air Express', () => {
   assert.equal(matchType('Boeing BBJ')?.key, 'bbj');
   assert.equal(matchType('ATR 72-600')?.key, 'atr72');
 });
+
+test('FBO : source pour chacun, pas de doublon, grilles de redevances croissantes', async () => {
+  const { FBO_SEED } = await import('../src/lib/fbo-seed.js');
+  const keys = FBO_SEED.map(f => `${f.name}|${f.airport}`.toLowerCase());
+  assert.equal(new Set(keys).size, keys.length, 'FBO en double');
+  for (const f of FBO_SEED) {
+    assert.ok(f.sources.length > 0, f.name);
+    if (f.email) assert.match(f.email, /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i, f.name);
+    if (f.feeGrid) {
+      const b = f.feeGrid.bands;
+      for (let i = 1; i < b.length; i++) assert.ok(b[i][0] > b[i - 1][0] && b[i][1] >= b[i - 1][1], `${f.name} tranche ${i}`);
+      assert.ok(Number.isFinite(b[b.length - 1][0]), 'JSON ne garde pas Infinity');
+    }
+  }
+  assert.ok(FBO_SEED.some(f => f.country === 'Émirats arabes unis'));
+});
+
+test('mise à jour de décembre 2026 : contact ajouté et note « à compléter » retirée', async () => {
+  const { EUROPE_SEED } = await import('../src/lib/operators-europe.js');
+  const old = EUROPE_SEED.find(o => o.name === 'Flyinggroup');
+  const d0 = mergeDirectory(base(), [{ ...old, aircraft: [] }], 'now', id);
+  const d1 = mergeDirectory(d0, OPERATOR_SEED, 'now', id);
+  const fg = d1.operators.find(o => o.name === 'Flyinggroup');
+  assert.equal(fg.phone, '+32 3 286 86 00');
+  assert.equal(fg.notes, '');
+  assert.ok(d1.opAircraft.some(a => a.operatorId === fg.id && a.typeKey === 'pc24'));
+  assert.ok(d1.operators.some(o => o.name === 'Qatar Executive' && o.email));
+});

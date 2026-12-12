@@ -7,7 +7,7 @@ import { countries, countryEn } from '../lib/countries.js';
 import { quoteHtml } from '../lib/quotePdf.js';
 import { validatedQuoteHtml, pdfDecor, quoteRef, withModelCompany } from '../lib/quoteValidatedPdf.js';
 import { Modal, ConfirmButton } from './ui.jsx';
-import { estimateFlight, estimatedLines, estimateNote, routeLegs, itineraryLegs } from '../lib/estimate.js';
+import { estimateFlight, linesFromEstimate, estimateNote, routeLegs, itineraryLegs } from '../lib/estimate.js';
 import { TYPE_BY_KEY, matchType } from '../lib/aircraft-types.js';
 
 // Two steps since 0.10.0 (ABDEL): « Devis client » then « Devis validé ». Older statuses stay
@@ -57,7 +57,8 @@ export function quoteAircraft(q, data) {
 export function quoteEstimate(q, data) {
   const { opAc, type } = quoteAircraft(q, data);
   const legs = q.legs?.length ? itineraryLegs(q.legs) : [];
-  return estimateFlight(data, { opAircraftId: opAc?.id, operatorId: q.operatorId || opAc?.operatorId, typeKey: type?.key }, legs.length ? legs : routeLegs(q.route), q.currency || 'EUR');
+  const pax = Math.max(Number(q.passengers) || 0, ...(q.legs || []).map(l => Number(l.pax) || 0));
+  return estimateFlight(data, { opAircraftId: opAc?.id, operatorId: q.operatorId || opAc?.operatorId, typeKey: type?.key }, legs.length ? legs : routeLegs(q.route), q.currency || 'EUR', { pax });
 }
 
 export function QuoteEditor({ initial, onClose, onSaved = onClose }) {
@@ -71,7 +72,7 @@ export function QuoteEditor({ initial, onClose, onSaved = onClose }) {
     // A new quote without prices starts with the automatic estimate (ABDEL, 0.24.0).
     if (!q0.id && !quoteLinesTotal(q0) && !q0.estimate) {
       const e = quoteEstimate(q0, data);
-      if (e?.total) return { ...q0, lines: estimatedLines(e.total), estimate: e };
+      if (e?.total) return { ...q0, lines: linesFromEstimate(e), estimate: e };
       if (e) return { ...q0, estimate: e };
     }
     return q0;
@@ -79,8 +80,8 @@ export function QuoteEditor({ initial, onClose, onSaved = onClose }) {
   const reestimate = () => {
     const e = quoteEstimate(q, data);
     if (!e) return notify('Trajet introuvable : indiquez des aéroports connus (ex. « Dakar (GOBD) – Paris (LFPB) »).');
-    setQ(o => ({ ...o, estimate: e, ...(e.total ? { lines: estimatedLines(e.total) } : {}) }));
-    if (!e.total) notify('Aucun prix d’opérateur enregistré pour cet appareil ou sa catégorie.');
+    setQ(o => ({ ...o, estimate: e, ...(e.total ? { lines: linesFromEstimate(e) } : {}) }));
+    if (!e.total) notify('Choisissez l’appareil (type connu) pour estimer le prix : aucun tarif enregistré ni public pour cet appareil.');
   };
   const money = v => formatMoney(v, q.currency, { compact: false });
   const set = (k, v) => setQ(o => ({ ...o, [k]: v }));

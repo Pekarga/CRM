@@ -1,7 +1,7 @@
 {
   "name": "aerodesk",
   "productName": "One Sky CRM",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "description": "CRM de bureau pour l'aviation d'affaires : courtage, exploitation et vente d'appareils.",
   "author": "ABDEL",
   "private": true,

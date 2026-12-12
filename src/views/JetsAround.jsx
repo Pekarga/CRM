@@ -5,8 +5,8 @@ import { useApp } from '../App.jsx';
 import { getTraffic } from '../lib/api.js';
 import { Head } from '../components/ui.jsx';
 import { Icon } from '../components/Icon.jsx';
-import { fetchTrace, currentLeg, colouredRuns, ALT_STOPS, fetchJets, distanceNm, knownRegistrations, matchKnown, altitudeLabel, trendLabel, SOURCES } from '../lib/jets.js';
-import { findAirport, suggestAirports, airportLabel as codeLabel, nearestAirport, AIRPORT_ROWS } from '../lib/search.js';
+import { fetchType, WORLD_TYPES, fetchTrace, currentLeg, colouredRuns, ALT_STOPS, fetchJets, distanceNm, knownRegistrations, matchKnown, altitudeLabel, trendLabel, SOURCES } from '../lib/jets.js';
+import { findAirport, suggestAirports, airportLabel as codeLabel, nearestAirport, AIRPORT_ROWS, cityFr } from '../lib/search.js';
 
 const airportLabel = a => !a ? '' : a.self ? `Ma position${a.name ? ' (' + a.name + ')' : ''}` : codeLabel(a);
 
@@ -16,18 +16,17 @@ const RETRY_S = 60;
 const RADII = [50, 100, 150, 250];
 const PRESETS = ['LFPB', 'LSGG', 'LFMN', 'GMMN', 'GOBD', 'DIAP', 'DFFD', 'OMDB'];
 
-// Map backgrounds. OpenStreetMap and OpenTopoMap are free community maps (attribution
-// required, no bulk download); « Simple » is the bundled outline map and works offline.
+// Map backgrounds: the French OpenStreetMap style (place names in French, attribution required,
+// no bulk download); « Simple » is the bundled outline map and works offline.
+const OSMFR = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs OpenStreetMap</a> · tuiles <a href="https://www.openstreetmap.fr" target="_blank" rel="noopener">OpenStreetMap France</a>';
 const BASEMAPS = {
-  plan: { label: 'Plan', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max: 13,
-    attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs OpenStreetMap</a>' },
-  sombre: { label: 'Plan sombre', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max: 13, className: 'jets-tiles-dim',
-    attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs OpenStreetMap</a>' },
-  relief: { label: 'Relief', url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', max: 13, subdomains: 'abc',
-    attribution: '© contributeurs OpenStreetMap, SRTM · style <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)' },
+  plan: { label: 'Plan', url: 'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', max: 13, subdomains: 'abc', attribution: OSMFR },
+  sombre: { label: 'Plan sombre', url: 'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', max: 13, subdomains: 'abc', className: 'jets-tiles-dim', attribution: OSMFR },
   simple: { label: 'Simple', url: null, max: 11, attribution: '' }
 };
 const TRACE_REFRESH_MS = 60000;
+const LIST_MAX = 200;
+const DOTS_ABOVE = 300; // beyond this many jets, far zooms draw light dots instead of plane symbols
 const hhmm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const duration = ms => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 
@@ -68,7 +67,10 @@ export default function JetsAround() {
   const saved = useRef(loadPrefs()).current;
   const [center, setCenter] = useState(() => (saved.center && { ...saved.center }) || findAirport(saved.code || 'LFPB'));
   const [nm, setNm] = useState(RADII.includes(saved.nm) ? saved.nm : 150);
-  const [mode, setMode] = useState(saved.mode === 'mine' ? 'mine' : 'zone');
+  const [mode, setMode] = useState(['mine', 'world'].includes(saved.mode) ? saved.mode : 'zone');
+  const [query, setQuery] = useState('');
+  const [view, setView] = useState(null); // map bounds and zoom, for the list in « Monde entier »
+  const world = useRef({ i: 0, map: new Map(), round: 0 });
   const [ground, setGround] = useState(!!saved.ground);
   const [basemap, setBasemap] = useState(BASEMAPS[saved.basemap] ? saved.basemap : 'plan');
   const [trace, setTrace] = useState(null); // { hex, points, at, host } | { hex, error } | { hex, loading }
@@ -84,6 +86,26 @@ export default function JetsAround() {
 
   // ---- Data: one request, then again every REFRESH_S seconds while the window is visible ----
   const load = useCallback(async () => {
+    if (mode === 'world') {
+      // One type per call, about one call per second; the map fills in as types answer.
+      const w = world.current, type = WORLD_TYPES[w.i];
+      try {
+        const r = await fetchType(type, getTraffic, { airborneOnly: !ground });
+        const now = Date.now();
+        for (const [hex, j] of w.map) if (j.type === type) w.map.delete(hex);
+        for (const j of r.jets) { j.at = now; w.map.set(j.hex, j); }
+        w.i = (w.i + 1) % WORLD_TYPES.length;
+        if (w.i === 0) { w.round++; for (const [hex, j] of w.map) if (now - j.at > 4 * 60000) w.map.delete(hex); }
+        setJets([...w.map.values()]);
+        setStatus({ state: 'ok', at: new Date(), source: r.source, progress: w.round ? null : `${w.i}/${WORLD_TYPES.length}` });
+        return w.i === 0 ? 20 : 1.1;
+      } catch (e) {
+        w.i = (w.i + 1) % WORLD_TYPES.length;
+        if (e.message === 'limited') { setStatus(st => ({ ...st, state: 'error', message: 'Les réseaux ADS-B limitent le nombre de requêtes. Reprise dans une minute.' })); return RETRY_S; }
+        setStatus(st => w.map.size ? st : { ...st, state: 'error', message: 'Aucun réseau ADS-B ne répond. Vérifiez la connexion Internet.' });
+        return 2;
+      }
+    }
     if (mode === 'mine' && !regs.length) { setJets([]); setStatus({ state: 'ok', at: new Date(), source: null }); return REFRESH_S; }
     try {
       const r = await fetchJets(mode === 'mine' ? { regs } : { lat: center.lat, lon: center.lon, nm }, getTraffic, { airborneOnly: !ground });
@@ -117,16 +139,22 @@ export default function JetsAround() {
     return () => { stop = true; clearTimeout(timer); };
   }, [load, tick]);
   useEffect(() => { trails.current.clear(); setSelected(null); }, [mode, center, nm]);
+  useEffect(() => { if (mode !== 'world') world.current = { i: 0, map: new Map(), round: 0 }; }, [mode, ground]);
 
   // Seconds since the last update, for the status line.
   const [, setNow] = useState(0);
   useEffect(() => { const t = setInterval(() => setNow(n => n + 1), 1000); return () => clearInterval(t); }, []);
 
-  const rows = useMemo(() => jets.map(j => {
-    const near = nearestAirport(j.lat, j.lon);
-    return { ...j, known: matchKnown(j, known), dist: mode === 'zone' && center ? distanceNm(center, j) : null, near };
-  }).sort((a, b) => (b.known ? 1 : 0) - (a.known ? 1 : 0) || (a.dist ?? 0) - (b.dist ?? 0) || a.reg.localeCompare(b.reg)), [jets, known, center, mode]);
-  const sel = rows.find(r => r.hex === selected) || null;
+  const rows = useMemo(() => jets.map(j => ({ ...j, known: matchKnown(j, known), dist: mode === 'zone' && center ? distanceNm(center, j) : null }))
+    .sort((a, b) => (b.known ? 1 : 0) - (a.known ? 1 : 0) || (a.dist ?? 0) - (b.dist ?? 0) || (a.callsign || a.reg).localeCompare(b.callsign || b.reg)), [jets, known, center, mode]);
+  // The list: search, then (Monde entier) only what the map shows, at most LIST_MAX rows. The
+  // nearest airport is worked out for listed rows only: thousands of jets would be slow.
+  const q = query.trim().toLowerCase();
+  const matching = useMemo(() => rows.filter(j => !q || `${j.callsign} ${j.reg} ${j.type} ${j.typeLabel} ${j.owner} ${j.known?.operator || ''}`.toLowerCase().includes(q)), [rows, q]);
+  const inView = useMemo(() => mode !== 'world' || !view || q ? matching : matching.filter(j => view.bounds.contains([j.lat, j.lon])), [matching, view, mode, q]);
+  const listed = useMemo(() => inView.slice(0, LIST_MAX).map(j => ({ ...j, near: nearestAirport(j.lat, j.lon) })), [inView]);
+  const selRow = rows.find(r => r.hex === selected);
+  const sel = useMemo(() => selRow ? { ...selRow, near: nearestAirport(selRow.lat, selRow.lon) } : null, [selRow]);
 
   // ---- Map ----
   const box = useRef(null);
@@ -161,11 +189,14 @@ export default function JetsAround() {
       if (m.getZoom() < 6 || m.getZoom() > 9) { g.remove(); return; }
       const b = m.getBounds().pad(0.2);
       for (const a of big) if (b.contains([a.lat, a.lon])) L.circleMarker([a.lat, a.lon], { radius: 3, color: '#71717a', weight: 1, fillColor: '#ffffff', fillOpacity: 1, interactive: true })
-        .bindTooltip(`${a.code}${a.iata ? ' / ' + a.iata : ''} · ${a.city || a.name}`, { direction: 'top', offset: [0, -4], className: 'jets-tip' }).addTo(g);
+        .bindTooltip(`${a.code}${a.iata ? ' / ' + a.iata : ''} · ${cityFr(a.city) || a.name}`, { direction: 'top', offset: [0, -4], className: 'jets-tip' }).addTo(g);
       g.addTo(m);
       layers.current.jets.remove(); layers.current.jets.addTo(m);
     };
     m.on('moveend zoomend', drawAirports);
+    const track = () => setView({ bounds: m.getBounds(), zoom: m.getZoom() });
+    m.on('moveend zoomend', track);
+    track();
     drawAirports();
     const ro = new ResizeObserver(() => m.invalidateSize());
     ro.observe(box.current);
@@ -239,20 +270,30 @@ export default function JetsAround() {
     if (!m) return;
     const gj = layers.current.jets, gt = layers.current.trails;
     gj.clearLayers(); gt.clearLayers();
-    for (const j of rows) {
+    // Many jets on a far zoom: light canvas dots (fast); plane symbols once zoomed in.
+    const dots = matching.length > DOTS_ABOVE && (view?.zoom ?? m.getZoom()) < 6;
+    const b = m.getBounds().pad(0.3);
+    for (const j of matching) {
       const isSel = j.hex === selected;
+      if (dots && !isSel) {
+        L.circleMarker([j.lat, j.lon], { radius: j.known ? 4 : 2.5, stroke: false, fillColor: j.known ? '#8c0b1d' : '#d0112b', fillOpacity: 0.85 })
+          .bindTooltip(`${j.callsign || j.reg || j.hex.toUpperCase()} · ${j.typeLabel}`, { direction: 'top', className: 'jets-tip' })
+          .on('click', () => setSelected(j.hex)).addTo(gj);
+        continue;
+      }
+      if (!isSel && matching.length > DOTS_ABOVE && !b.contains([j.lat, j.lon])) continue;
       const t = trails.current.get(j.hex);
       if (t && t.length > 1 && !(isSel && trace?.points)) L.polyline(t, { color: j.known ? '#8c0b1d' : '#d0112b', weight: isSel ? 2.5 : 1.5, opacity: isSel ? 0.9 : 0.45, interactive: false }).addTo(gt);
       L.marker([j.lat, j.lon], { icon: planeIcon(j, { known: !!j.known, selected: isSel }), keyboard: false, zIndexOffset: isSel ? 1000 : j.known ? 500 : 0 })
         .bindTooltip(`${j.callsign || j.reg || j.hex.toUpperCase()} · ${j.typeLabel}`, { direction: 'top', offset: [0, -12], className: 'jets-tip' })
         .on('click', () => setSelected(j.hex)).addTo(gj);
     }
-  }, [rows, selected, trace]);
+  }, [matching, selected, trace, view]);
 
   const focus = j => { setSelected(j.hex); if (fitted.current !== j.hex) map.current?.setView([j.lat, j.lon], Math.max(map.current.getZoom(), 7), { animate: false }); };
   // « Mes appareils » : once, when that mode opens, the view takes in every aircraft found.
   const fitPending = useRef(false);
-  useEffect(() => { fitPending.current = mode === 'mine'; }, [mode]);
+  useEffect(() => { fitPending.current = mode === 'mine'; if (mode === 'world') map.current?.setView([30, -20], 2); }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!fitPending.current || !rows.length || !map.current) return;
     fitPending.current = false;
@@ -275,13 +316,15 @@ export default function JetsAround() {
       <Head title="Jet autour de moi" kpis={[
         { label: ground ? 'Jets d’affaires (vol et sol)' : 'Jets d’affaires en vol', value: rows.length },
         { label: 'Dans votre annuaire', value: knownCount },
-        { label: mode === 'zone' ? 'Rayon' : 'Immatriculations suivies', value: mode === 'zone' ? `${nm} NM` : regs.length }
+        mode === 'world' ? { label: 'Hors de votre annuaire', value: rows.length - knownCount }
+          : { label: mode === 'zone' ? 'Rayon' : 'Immatriculations suivies', value: mode === 'zone' ? `${nm} NM` : regs.length }
       ]} />
 
       <div className="jets-bar">
         <div className="seg" role="group" aria-label="Que montrer">
           <button aria-pressed={mode === 'zone'} onClick={() => setMode('zone')}>Autour d’un lieu</button>
-          <button aria-pressed={mode === 'mine'} onClick={() => setMode('mine')}>Mes appareils dans le monde</button>
+          <button aria-pressed={mode === 'world'} onClick={() => setMode('world')}>Monde entier</button>
+          <button aria-pressed={mode === 'mine'} onClick={() => setMode('mine')}>Mes appareils</button>
         </div>
         {mode === 'zone' && <>
           <AirportPicker value={center} onPick={a => setCenter(a)} />
@@ -293,7 +336,7 @@ export default function JetsAround() {
         <label className="jets-check"><input type="checkbox" checked={ground} onChange={e => setGround(e.target.checked)} /> Inclure les jets au sol</label>
       </div>
       {mode === 'zone' && <div className="jets-presets" aria-label="Lieux rapides">
-        {PRESETS.map(c => findAirport(c)).filter(Boolean).map(a => <button key={a.code} className={'jets-preset' + (center?.code === a.code ? ' on' : '')} onClick={() => setCenter(a)}>{a.city?.split(/[\s/(-]/)[0] || a.code} <span className="chip">{a.code}</span></button>)}
+        {PRESETS.map(c => findAirport(c)).filter(Boolean).map(a => <button key={a.code} className={'jets-preset' + (center?.code === a.code ? ' on' : '')} onClick={() => setCenter(a)}>{cityFr(a.city)?.split(/[\s/(]/)[0] || a.code} <span className="chip">{a.code}</span></button>)}
       </div>}
 
       <div className="jets-body">
@@ -303,6 +346,7 @@ export default function JetsAround() {
             <span className={'jets-dot ' + (status.state === 'error' ? 'bad' : status.state === 'ok' ? 'ok' : '')} />
             {status.state === 'loading' ? 'Recherche des jets…'
               : status.state === 'error' ? status.message
+              : status.progress ? `Tour du monde en cours : ${status.progress} modèles · ${rows.length} jets trouvés`
               : `Mis à jour il y a ${ago ?? 0} s${source ? ` · données ${source.label}` : ''}`}
             <button className="btn ghost small" onClick={() => setTick(t => t + 1)} title="Actualiser maintenant">Actualiser</button>
           </div>
@@ -317,6 +361,7 @@ export default function JetsAround() {
         </div>
 
         <aside className="jets-list panel" aria-label="Liste des jets">
+          <div className="jets-search"><Icon name="search" size={15} /><input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Indicatif, immatriculation, modèle…" aria-label="Chercher un jet" /></div>
           {sel && <div className="jets-detail">
             <div className="jets-detail-head">
               <div><b className="mono">{sel.callsign || sel.reg || sel.hex.toUpperCase()}</b> <span className="sub">{sel.reg}</span></div>
@@ -332,7 +377,7 @@ export default function JetsAround() {
               const d = trace.points[0], dn = nearestAirport(d.lat, d.lon);
               const fromGround = d.ground || (d.alt != null && d.alt < 3000);
               return <div className="jets-trip">
-                <div><span className="sub">Départ</span> <b>{fromGround && dn && dn.km < 15 ? `${dn.airport.code} · ${dn.airport.city || dn.airport.name}` : 'avant la couverture radar'}</b> <span className="sub">à {hhmm(d.t)}</span></div>
+                <div><span className="sub">Départ</span> <b>{fromGround && dn && dn.km < 15 ? `${dn.airport.code} · ${cityFr(dn.airport.city) || dn.airport.name}` : 'avant la couverture radar'}</b> <span className="sub">à {hhmm(d.t)}</span></div>
                 <div className="sub">En vol depuis {duration(Date.now() - d.t)} · trajet tracé par {trace.host.replace(/^globe\./, '')}</div>
               </div>;
             })()}
@@ -340,7 +385,7 @@ export default function JetsAround() {
               <dt>Altitude</dt><dd>{altitudeLabel(sel)}{trendLabel(sel) ? ` · ${trendLabel(sel)}` : ''}</dd>
               <dt>Vitesse sol</dt><dd>{sel.speedKts != null ? `${sel.speedKts} kt` : '—'}</dd>
               <dt>Cap</dt><dd>{sel.track != null ? `${Math.round(sel.track)}°` : '—'}</dd>
-              <dt>Position</dt><dd>{sel.near ? `${sel.near.km} km de ${sel.near.airport.code} (${sel.near.airport.city || sel.near.airport.name})` : `${sel.lat.toFixed(2)}, ${sel.lon.toFixed(2)}`}</dd>
+              <dt>Position</dt><dd>{sel.near ? `${sel.near.km} km de ${sel.near.airport.code} (${cityFr(sel.near.airport.city) || sel.near.airport.name})` : `${sel.lat.toFixed(2)}, ${sel.lon.toFixed(2)}`}</dd>
               {sel.dist != null && <><dt>Distance du centre</dt><dd>{Math.round(sel.dist)} NM</dd></>}
               {sel.squawk && <><dt>Transpondeur</dt><dd className="mono">{sel.squawk}</dd></>}
             </dl>
@@ -349,20 +394,22 @@ export default function JetsAround() {
 
           {mode === 'mine' && !regs.length
             ? <div className="jets-empty"><b>Aucune immatriculation enregistrée.</b><p className="sub">Ajoutez l'immatriculation des appareils dans Flotte (« Voir les appareils ») pour les suivre ici, où qu'ils volent.</p></div>
-            : !rows.length && status.state !== 'loading'
-              ? <div className="jets-empty"><b>{status.state === 'error' ? 'Données indisponibles' : 'Aucun jet d’affaires pour le moment'}</b><p className="sub">{status.state === 'error' ? status.message : mode === 'zone' ? 'Élargissez le rayon ou choisissez un autre lieu.' : 'Aucun de vos appareils ne transmet sa position en ce moment.'}</p></div>
+            : !inView.length && status.state !== 'loading'
+              ? <div className="jets-empty"><b>{status.state === 'error' ? 'Données indisponibles' : q ? 'Aucun jet ne correspond' : 'Aucun jet d’affaires pour le moment'}</b><p className="sub">{status.state === 'error' ? status.message : mode === 'zone' ? 'Élargissez le rayon ou choisissez un autre lieu.' : 'Aucun de vos appareils ne transmet sa position en ce moment.'}</p></div>
               : <ul className="jets-rows">
-                {rows.map(j => (
+                {listed.map(j => (
                   <li key={j.hex}>
                     <button className={'jets-row' + (j.hex === selected ? ' on' : '')} onClick={() => focus(j)}>
                       <span className="jets-row-top"><b className="mono">{j.callsign || j.reg || j.hex.toUpperCase()}</b><span className="chip">{altitudeLabel(j)}{j.speedKts != null ? ` · ${j.speedKts} kt` : ''}</span></span>
                       <span className="jets-row-type">{j.typeLabel}{j.reg && j.callsign ? <span className="sub"> · {j.reg}</span> : null}</span>
-                      <span className="sub">{j.near ? `Près de ${j.near.airport.code} · ${j.near.airport.city || j.near.airport.name}` : ''}{j.dist != null ? ` · ${Math.round(j.dist)} NM du centre` : ''}</span>
+                      <span className="sub">{j.near ? `Près de ${j.near.airport.code} · ${cityFr(j.near.airport.city) || j.near.airport.name}` : ''}{j.dist != null ? ` · ${Math.round(j.dist)} NM du centre` : ''}</span>
                       {j.known && <span className="jets-known">Annuaire : {j.known.operator || j.known.label}</span>}
                     </button>
                   </li>
                 ))}
               </ul>}
+          {inView.length > LIST_MAX && <p className="jets-more sub">{LIST_MAX} jets affichés sur {inView.length}. Zoomez sur la carte ou cherchez un indicatif, une immatriculation ou un modèle.</p>}
+          {mode === 'world' && !q && view && inView.length < rows.length && inView.length <= LIST_MAX && <p className="jets-more sub">La liste montre les jets visibles sur la carte ({inView.length} sur {rows.length}).</p>}
           <p className="jets-note sub">Positions ADS-B publiques ({SOURCES.map(s => s.label).join(', ')}), sans garantie. Les vols qui masquent leur identité ou volent hors couverture n'apparaissent pas.</p>
         </aside>
       </div>

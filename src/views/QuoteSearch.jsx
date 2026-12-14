@@ -1,10 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/Icon.jsx';
 import { useApp } from '../App.jsx';
 import { api } from '../lib/api.js';
 import { today, formatDate, CIVILITIES } from '../lib/domain.js';
 import { matchAircraft, suggestAirports, airportLabel, RANGE_MARGIN, filterResults, filterChoices, NO_FILTERS } from '../lib/search.js';
-import { EMPTY_REQUEST, validateRequest, buildRequest, findClient, legLines, legFrom, allLegs, legPax, maxPax } from '../lib/request.js';
+import { EMPTY_REQUEST, validateRequest, buildRequest, findClient, clientOptions, fillFromClient, requestClient, legLines, legFrom, allLegs, legPax, maxPax } from '../lib/request.js';
 import { ModelCard } from './Fleet.jsx';
 import { QuoteEditor } from '../components/Quote.jsx';
 import { SearchSelect } from '../components/SearchSelect.jsx';
@@ -25,6 +25,40 @@ function AirportInput({ label, value, onChange, id, error }) {
       <datalist id={id}>{list.map(a => <option key={a.code} value={`${a.city || a.name} (${a.code})`}>{a.name} · {a.country}</option>)}</datalist>
       {error && <span className="rf-err">{error}</span>}
     </label>
+  );
+}
+
+// « Nom du client »: free text, with every client of the directory in a scrollable list that
+// narrows as you type. Picking one fills the e-mail, phone and civility (ABDEL 2026-12-14).
+function ClientPicker({ clients, value, onType, onPick, invalid }) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [q, setQ] = useState(null); // null: list shows everyone until something is typed
+  const list = useMemo(() => clientOptions(clients, q ?? ''), [clients, q]);
+  const pick = c => { onPick(c); setOpen(false); setQ(null); setActive(-1); };
+  const key = e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setActive(a => Math.min(a + 1, list.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.max(a - 1, 0)); }
+    else if (e.key === 'Enter' && open && list[active]) { e.preventDefault(); pick(list[active]); }
+    else if (e.key === 'Escape') setOpen(false);
+  };
+  return (
+    <div className="ss-box cp">
+      <input role="combobox" aria-expanded={open} aria-controls={id} aria-autocomplete="list" aria-label="Nom du client" autoComplete="off"
+        value={value} placeholder="Nom du client" aria-invalid={invalid}
+        onFocus={() => { setOpen(true); setQ(null); }} onBlur={() => setOpen(false)} onKeyDown={key}
+        onChange={e => { onType(e.target.value); setQ(e.target.value); setOpen(true); setActive(-1); }} />
+      <button type="button" tabIndex={-1} className="cp-arrow" aria-label="Afficher tous les clients" onMouseDown={e => { e.preventDefault(); setQ(null); setOpen(o => !o); e.currentTarget.previousSibling.focus(); }}><Icon name="chevron" size={14} /></button>
+      {open && <ul className="ss-list cp-list" id={id} role="listbox">
+        {list.length ? <>
+          <li className="cp-count" aria-hidden="true">{list.length} client{list.length > 1 ? 's' : ''}{q ? ' trouvé' + (list.length > 1 ? 's' : '') : ''}</li>
+          {list.map((c, i) => <li key={c.id} role="option" aria-selected={i === active} onMouseDown={e => { e.preventDefault(); pick(c); }} onMouseEnter={() => setActive(i)}>
+            <b>{c.name}</b>{[c.contactName, c.email, c.phone].filter(Boolean).length ? <span className="sub">{[c.contactName, c.email, c.phone].filter(Boolean).join(' · ')}</span> : null}
+          </li>)}
+        </> : <li className="ss-none">{String(value).trim() ? 'Nouveau client : il sera ajouté à la rubrique Clients.' : 'Aucun client pour l’instant.'}</li>}
+      </ul>}
+    </div>
   );
 }
 
@@ -58,6 +92,29 @@ export default function QuoteSearch() {
   const nonStop = all.filter(r => r.nonStop === true).length;
   const isReturn = f.trip === 'return';
   const known = f.name || f.email || f.phone ? findClient(data.clients, f) : null;
+  const picked = useRef(null);
+  const pickClient = c => { picked.current = c; setF(o => fillFromClient(o, c)); setErrors(e => ({ ...e, name: undefined, email: undefined, contact: undefined })); };
+  // Typing a name that is already in the directory fills the empty contact fields too; typing
+  // another name after a pick clears the contact details that came from the picked client.
+  const typeName = v => {
+    set('name', v);
+    const p = picked.current;
+    if (p && v.trim() !== p.name) {
+      picked.current = null;
+      setF(o => ({ ...o, email: o.email === (p.email || '') ? '' : o.email, phone: o.phone === (p.phone || '') ? '' : o.phone, civility: o.civility === (p.civility || '') ? '' : o.civility }));
+    }
+    const c = v.trim() && clientOptions(data.clients).find(x => x.name.trim().toLowerCase() === v.trim().toLowerCase());
+    if (c) { picked.current = c; setF(o => ({ ...o, email: o.email || c.email || '', phone: o.phone || c.phone || '', civility: o.civility || c.civility || '' })); }
+  };
+  // A client typed here goes to the Clients section as soon as it is used (request or quote).
+  const ensureClient = async () => {
+    if (saved?.clientId) return saved.clientId;
+    const r = requestClient(f, data.clients);
+    if (!r) return known?.id || '';
+    if (r.isNew || Object.keys(r.client).length > 1) await save('clients', r.client);
+    if (r.isNew) notify(`Client « ${r.client.name} » ajouté à la rubrique Clients.`);
+    return r.client.id;
+  };
 
   const route0 = res?.dep && res?.arr ? `${res.dep.city || res.dep.name} (${res.dep.code}) – ${res.arr.city || res.arr.name} (${res.arr.code})` : `${f.from} – ${f.to}`;
   const ap = a => `${a.city || a.name} (${a.code})`;
@@ -80,7 +137,7 @@ export default function QuoteSearch() {
     // « Choisir l'appareil » (ABDEL): once saved, go straight to the aircraft list.
     requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
-  const reset = () => { setF(EMPTY_REQUEST); setErrors({}); setSaved(null); setShown(12); };
+  const reset = () => { picked.current = null; setF(EMPTY_REQUEST); setErrors({}); setSaved(null); setShown(12); };
 
   const askMail = r => {
     const subject = `Demande de cotation : ${route}${f.date ? ' le ' + formatDate(f.date, true) : ''}`;
@@ -92,12 +149,13 @@ export default function QuoteSearch() {
     const legs = (res?.legs || []).filter(l => l.from && l.to).map(l => [l.from, l.to]);
     return isReturn && res?.dep && res?.arr ? [...legs, [res.arr, res.dep]] : legs;
   };
-  const makeQuote = r => {
+  const makeQuote = async r => {
+    const clientId = await ensureClient();
     const currency = data.settings.displayCurrency;
     const estimate = estimateFlight(data, { opAircraftId: r.aircraft.id, operatorId: r.op.id, typeKey: r.aircraft.typeKey }, tripLegs(), currency, { pax });
     setQuote({
     date: today(), validityDays: 7, currency: data.settings.displayCurrency, status: 'Devis',
-    dealId: saved?.dealId, clientId: saved?.clientId || known?.id || '',
+    dealId: saved?.dealId, clientId,
     route, flightDate: f.date, passengers: pax || '', aircraftLabel: `${r.type.label} ou équivalent`,
     // The operator stays out of the printed remarks: the client should not see who flies.
     operatorId: r.op.id, opAircraftId: r.aircraft.id,
@@ -158,9 +216,8 @@ export default function QuoteSearch() {
         </div>
         <h3 className="rf-sec">Client</h3>
         <div className="rf-grid rf-3">
-          <label className="rf-field"><span>Nom complet <Req /></span><span className="civ-row"><select className="civ" aria-label="Civilité du client" value={f.civility || known?.civility || ''} onChange={e => set('civility', e.target.value)}><option value="">Civilité</option>{CIVILITIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select><input list="qs-clients" value={f.name} onChange={e => set('name', e.target.value)} placeholder="Nom du client" aria-invalid={!!errors.name} /></span>
-            <datalist id="qs-clients">{data.clients.map(c => <option key={c.id} value={c.name} />)}</datalist>
-            {errors.name && <span className="rf-err">{errors.name}</span>}</label>
+          <div className="rf-field"><span>Nom complet <Req /></span><span className="civ-row"><select className="civ" aria-label="Civilité du client" value={f.civility || known?.civility || ''} onChange={e => set('civility', e.target.value)}><option value="">Civilité</option>{CIVILITIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select><ClientPicker clients={data.clients} value={f.name} invalid={!!errors.name} onType={typeName} onPick={pickClient} /></span>
+            {errors.name && <span className="rf-err">{errors.name}</span>}</div>
           <label className="rf-field"><span>E-mail</span><input type="email" value={f.email} onChange={e => set('email', e.target.value)} placeholder="client@exemple.com" aria-invalid={!!(errors.email || errors.contact)} />{errors.email && <span className="rf-err">{errors.email}</span>}</label>
           <label className="rf-field"><span>Téléphone</span><input type="tel" value={f.phone} onChange={e => set('phone', e.target.value)} placeholder="+225 …" aria-invalid={!!errors.contact} /></label>
         </div>
@@ -174,7 +231,7 @@ export default function QuoteSearch() {
           {saved ? <button type="button" className="btn rf-btn ghost" onClick={reset}>Nouvelle demande</button>
             : <button type="submit" className="btn rf-btn">Choisir l'appareil</button>}
         </div>
-        {saved && <p className="rf-ok">Demande « {saved.title} » enregistrée pour {saved.name}{saved.isNew ? ' (nouveau client)' : ''}. Choisissez un appareil ci-dessous pour créer le devis.</p>}
+        {saved && <p className="rf-ok">Demande « {saved.title} » enregistrée pour {saved.name}{saved.isNew ? ' (nouveau client, ajouté à la rubrique Clients)' : ''}. Choisissez un appareil ci-dessous pour créer le devis.</p>}
       </form>
       {res && (!res.dep || !res.arr) && <p className="warn">{!res.dep ? `Aéroport de départ introuvable : « ${f.from} ».` : `Aéroport d'arrivée introuvable : « ${f.to} ».`} Essayez le code OACI (ex. LFPB) ou le nom de la ville.</p>}
       {res?.dist != null && <>

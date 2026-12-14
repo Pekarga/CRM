@@ -78,3 +78,23 @@ test('multi-destinations : nombre de passagers par étape', async () => {
   assert.ok(validateRequest({ ...g, legs: [{ ...g.legs[0], pax: '0' }] }).legPax0);
   assert.deepEqual(validateRequest(g), {});
 });
+
+test('liste des clients : tous, triés, filtrés par nom, e-mail ou téléphone', async () => {
+  const { clientOptions, fillFromClient, requestClient } = await import('../src/lib/request.js');
+  const clients = Array.from({ length: 40 }, (_, i) => ({ id: 'c' + i, name: 'Client ' + String(i).padStart(2, '0') }))
+    .concat([{ id: 'h', name: 'Helvetia Partners', email: 'ops@helvetia.ch', phone: '+41 22 555 12 34', civility: 'M' }, { id: 'e', name: 'Élodie Benali' }]);
+  assert.equal(clientOptions(clients).length, 42);
+  assert.equal(clientOptions(clients)[0].name, 'Client 00');
+  assert.equal(clientOptions(clients, 'helv')[0].id, 'h');
+  assert.equal(clientOptions(clients, 'helvetia.ch')[0].id, 'h');
+  assert.equal(clientOptions(clients, '5551234')[0].id, 'h');
+  assert.equal(clientOptions(clients, 'elodie')[0].id, 'e');
+  const filled = fillFromClient({ ...EMPTY_REQUEST, name: 'hel' }, clients[40]);
+  assert.deepEqual([filled.name, filled.email, filled.phone, filled.civility], ['Helvetia Partners', 'ops@helvetia.ch', '+41 22 555 12 34', 'M']);
+  // A new name becomes a new client with what was typed; no name, no client.
+  const r = requestClient(f({ name: 'Nouveau Client', phone: '', email: 'n@c.com' }), clients, () => 'new');
+  assert.equal(r.isNew, true);
+  assert.deepEqual([r.client.id, r.client.name, r.client.email], ['new', 'Nouveau Client', 'n@c.com']);
+  assert.equal(requestClient({ ...EMPTY_REQUEST }, clients), null);
+  assert.equal(requestClient(fillFromClient(EMPTY_REQUEST, clients[40]), clients).isNew, false);
+});

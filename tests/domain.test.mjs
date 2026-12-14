@@ -73,3 +73,27 @@ test('civilité du client', async () => {
   assert.equal(quoteCivility({ salutation: 'Mme' }, {}), 'Mme');
   assert.equal(quoteCivility({}, { name: 'Ancien client' }), '');
 });
+
+test('changer la devise d’un devis convertit tous les montants', async () => {
+  const { convertQuote } = await import('../src/lib/domain.js');
+  const q = { currency: 'EUR', commission: 1000, lines: [{ label: 'Vol', amount: 21335 }, { label: 'Taxes', amount: '' }],
+    visas: [{ country: 'Égypte', cost: 25 }], options: [{ label: 'Wi-Fi', cost: '100' }],
+    estimate: { hours: 4.5, perHour: 4741, total: 21335, paxCount: 3, fees: { total: 1005, pax: 0, detail: [{ airport: 'EGKK', amount: 502 }], reference: 502 }, taxes: { total: 0, pax: 3 }, catering: { total: 180, perPax: 60, pax: 3 }, positioning: { hours: 2, perHour: 4741, amount: 9482 } } };
+  const x = convertQuote(q, 'XOF', rates);
+  assert.equal(x.currency, 'XOF');
+  assert.equal(x.lines[0].amount, Math.round(21335 * 655.957));
+  assert.equal(x.lines[1].amount, '');
+  assert.equal(x.visas[0].cost, Math.round(25 * 655.957));
+  assert.equal(x.options[0].cost, Math.round(100 * 655.957));
+  assert.equal(x.commission, 655957);
+  assert.equal(x.estimate.perHour, Math.round(4741 * 655.957));
+  assert.equal(x.estimate.catering.perPax, Math.round(60 * 655.957));
+  assert.equal(x.estimate.fees.detail[0].amount, Math.round(502 * 655.957));
+  assert.equal(x.estimate.positioning.amount, Math.round(9482 * 655.957));
+  assert.equal(x.estimate.hours, 4.5);
+  assert.equal(x.estimate.catering.pax, 3);
+  assert.equal(x.estimate.taxes.pax, 3);
+  assert.equal(x.estimate.positioning.hours, 2);
+  // Back to euros: close to the start.
+  assert.ok(Math.abs(convertQuote(x, 'EUR', rates).lines[0].amount - 21335) <= 1);
+});

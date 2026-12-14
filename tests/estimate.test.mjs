@@ -112,3 +112,24 @@ test('lignes automatiques : redevances (grille ou moyenne), taxe de solidarité,
   assert.equal(filled[2].amount, 777);
   assert.equal(filled[3].amount, lines[3].amount);
 });
+
+test('positionnement : vols à vide base → départ et arrivée → base, au même tarif horaire', async () => {
+  const { linesFromEstimate, estimateTotal, estimateNote, POSITIONING_LABEL } = await import('../src/lib/estimate.js');
+  const data = { settings: { rates: { USD: 1.1 } }, opAircraft: [], deals: [], quotes: [], fbos: [] };
+  const trip = [[findAirport('EGKK'), findAirport('HECA')]];
+  const e = estimateFlight(data, { typeKey: 'xls' }, trip, 'EUR', { pax: 3, base: findAirport('LFPB') });
+  assert.deepEqual(e.positioning.legs.map(l => `${l.from}-${l.to}`), ['LFPB-EGKK', 'HECA-LFPB']);
+  assert.equal(e.positioning.amount, Math.round(e.positioning.hours * e.perHour));
+  const lines = linesFromEstimate(e);
+  assert.equal(lines[1].label, POSITIONING_LABEL);
+  assert.equal(lines.reduce((s, l) => s + (Number(l.amount) || 0), 0), estimateTotal(e));
+  assert.match(estimateNote(e, v => `${v} €`), /Positionnement depuis la base/);
+  // Aller-retour from the base: nothing to position.
+  const ar = estimateFlight(data, { typeKey: 'xls' }, [[findAirport('LFPB'), findAirport('EGKK')], [findAirport('EGKK'), findAirport('LFPB')]], 'EUR', { base: findAirport('LFPB') });
+  assert.equal(ar.positioning.amount, 0);
+  assert.equal(linesFromEstimate(ar).some(l => l.label === POSITIONING_LABEL), false);
+  // Unknown base: no line, the note asks for it.
+  const nb = estimateFlight(data, { typeKey: 'xls' }, trip, 'EUR', { pax: 3 });
+  assert.equal(nb.positioning, null);
+  assert.match(estimateNote(nb, v => `${v} €`), /base de l’appareil inconnue/);
+});

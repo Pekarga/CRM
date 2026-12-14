@@ -215,7 +215,33 @@ export function tripExtras(data, legs, type, pax = 0, currency = 'EUR') {
 
 // Estimate for a target { opAircraftId, operatorId, typeKey } over the given legs, in `currency`.
 // Returns null when the trip is unknown; { hours, basis } without total when no price is known at all.
-export function estimateFlight(data, target, legs, currency = 'EUR', { pax = 0 } = {}) {
+export function estimateFlight(data, target, legs, currency = 'EUR', { pax = 0, base = null } = {}) {
+  const e = estimateTrip(data, target, legs, currency, { pax });
+  if (!e?.perHour) return e;
+  const type = TYPE_BY_KEY[target.typeKey] || null;
+  return { ...e, positioning: positioning(legs, base, type, e.perHour) };
+}
+
+// Positioning (ABDEL 2026-12-14: « ajoute le positionnement et calculer automatiquement »): the empty
+// flights from the aircraft's base to the first departure and from the last arrival back to the base,
+// priced at the same hourly rate as the trip. Null when the base is unknown.
+export function positioning(legs, base, type, perHour) {
+  if (!base || !legs?.length || !perHour) return null;
+  const dep = legs[0][0], arr = legs[legs.length - 1][1];
+  const same = (a, b) => icaoOf(a) && icaoOf(a) === icaoOf(b);
+  const ferry = [];
+  if (!same(base, dep)) ferry.push([base, dep]);
+  if (!same(arr, base)) ferry.push([arr, base]);
+  const hours = ferry.length ? flightHours(ferry, type) : 0;
+  return {
+    base: icaoOf(base), baseLabel: base.city || base.name || icaoOf(base),
+    legs: ferry.map(([a, b]) => ({ from: icaoOf(a), to: icaoOf(b), km: Math.round(distanceKm(a, b)) })),
+    hours, perHour, amount: Math.round(hours * perHour)
+  };
+}
+
+// The trip alone, without positioning.
+function estimateTrip(data, target, legs, currency = 'EUR', { pax = 0 } = {}) {
   const type = TYPE_BY_KEY[target.typeKey] || null;
   const hours = flightHours(legs, type);
   if (!hours) return null;
@@ -253,12 +279,16 @@ export function estimatedLines(total) {
 
 // Quote lines of an estimate. An all-inclusive price is split with the usual shares; a published hourly rate
 // (fees not included) fills the aircraft line, then the airport fees found in the FBO fee grids.
+export const POSITIONING_LABEL = 'Positionnement (vols à vide base ↔ départ / arrivée)';
+const positioningLine = e => e?.positioning?.amount ? [{ label: POSITIONING_LABEL, amount: e.positioning.amount }] : [];
+
 export function linesFromEstimate(e) {
   if (!e?.total) return estimatedLines(null);
-  if (e.allIn !== false) return estimatedLines(e.total);
+  if (e.allIn !== false) { const [first, ...rest] = estimatedLines(e.total); return [first, ...positioningLine(e), ...rest]; }
   const [aircraft, fees, taxes, catering] = DEFAULT_QUOTE_LINES.map(([label]) => label);
   return [
     { label: aircraft, amount: e.total },
+    ...positioningLine(e),
     { label: fees, amount: e.fees?.total || '' },
     { label: taxes, amount: paxTaxTotal(e) || '' },
     { label: catering, amount: e.catering?.total || '' }
@@ -268,7 +298,7 @@ export function linesFromEstimate(e) {
 // Per-passenger airport fees from the FBO grids plus the solidarity tax.
 const paxTaxTotal = e => (e?.fees?.pax || 0) + (e?.taxes?.total || 0);
 
-export const estimateTotal = e => (e?.total || 0) + (e?.allIn === false ? (e.fees?.total || 0) + paxTaxTotal(e) + (e.catering?.total || 0) : 0);
+export const estimateTotal = e => (e?.total || 0) + (e?.positioning?.amount || 0) + (e?.allIn === false ? (e.fees?.total || 0) + paxTaxTotal(e) + (e.catering?.total || 0) : 0);
 
 // Lines of a quote whose fee, tax and catering amounts are still empty (or 0) get the estimate's,
 // the amounts already typed are kept.
@@ -287,6 +317,18 @@ export function fillEmptyLines(lines, e) {
 // One sentence explaining an estimate, shown under the quote lines.
 export function estimateNote(e, money) {
   if (!e) return '';
+  return estimateTripNote(e, money) + positioningNote(e, money);
+}
+
+function positioningNote(e, money) {
+  if (!e.total) return '';
+  const p = e.positioning;
+  if (!p) return ' Positionnement : base de l’appareil inconnue, indiquez-la dans « Base de l’appareil » pour le calculer.';
+  if (!p.legs.length) return ` Positionnement : aucun, l’appareil part de sa base (${p.base}) et y revient.`;
+  return ` Positionnement depuis la base ${p.baseLabel} (${p.base}) : ${p.legs.map(l => `${l.from}→${l.to} ${l.km.toLocaleString('fr-FR')} km`).join(', ')}, environ ${p.hours.toLocaleString('fr-FR')} h × ${money(p.perHour)}/h = ${money(p.amount)}.`;
+}
+
+function estimateTripNote(e, money) {
   const h = e.hours.toLocaleString('fr-FR');
   if (!e.total) return `Environ ${h} h de vol. Aucun prix enregistré ni tarif public pour ce type d'appareil : saisissez la cotation reçue (ou un tarif horaire dans Flotte).`;
   if (e.source === 'public') {

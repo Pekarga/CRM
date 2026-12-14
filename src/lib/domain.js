@@ -184,3 +184,32 @@ export function niceStep(x) {
   const p = 10 ** Math.floor(Math.log10(x));
   return [1, 2, 2.5, 5, 10].map(m => m * p).find(v => v >= x);
 }
+
+// A quote moved to another currency (ABDEL 2026-12-14: « convertir la monnaie lorsqu'on change de devise »):
+// every amount is converted at the rates of Paramètres (1 EUR = 655,957 FCFA fixed, dollar editable):
+// quote lines, visas, options, commission and the automatic estimate shown under the lines.
+// Empty amounts stay empty; amounts are rounded to the unit.
+export function convertQuote(q, to, rates) {
+  const from = q.currency || 'EUR';
+  if (!to || from === to) return { ...q, currency: to || from };
+  const cv = v => v === '' || v == null || !Number.isFinite(Number(v)) ? v : Math.round(convert(v, from, to, rates));
+  const costs = list => Array.isArray(list) ? list.map(x => ({ ...x, cost: cv(x.cost) })) : list;
+  const out = { ...q, currency: to, lines: (q.lines || []).map(l => ({ ...l, amount: cv(l.amount) })), visas: costs(q.visas), options: costs(q.options) };
+  if (q.commission !== undefined) out.commission = cv(q.commission);
+  if (q.estimate) out.estimate = convertEstimate(q.estimate, cv);
+  return out;
+}
+
+// Money fields of an estimate (lib/estimate.js), converted with `cv`; hours, counts and texts are kept.
+const ESTIMATE_MONEY = new Set(['perHour', 'total', 'pax', 'amount', 'reference', 'perPax']);
+const ESTIMATE_KEEP = new Set(['taxes.pax', 'catering.pax']);
+function convertEstimate(e, cv, path = '') {
+  if (Array.isArray(e)) return e.map(x => convertEstimate(x, cv, path));
+  if (!e || typeof e !== 'object') return e;
+  const out = {};
+  for (const [k, v] of Object.entries(e)) {
+    const p = path ? `${path}.${k}` : k;
+    out[k] = ESTIMATE_MONEY.has(k) && typeof v === 'number' && !ESTIMATE_KEEP.has(p) ? cv(v) : convertEstimate(v, cv, p);
+  }
+  return out;
+}

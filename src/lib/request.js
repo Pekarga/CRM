@@ -97,12 +97,39 @@ export function legLines(f, label = x => x) {
 
 // { client, isNew, deal }: the client to save (only missing contact fields are filled on an
 // existing one) and the broker deal to create at the first stage.
-export function buildRequest(f, clients, { dep, arr, currency = 'EUR', id = () => crypto.randomUUID() } = {}) {
+// Every client of the directory for the « Nom du client » list, A to Z, narrowed by what is
+// typed (name, contact, e-mail or phone; accents and case ignored).
+export function clientOptions(clients, q = '') {
+  const words = fold(q).split(/\s+/).filter(Boolean), tel = digits(q);
+  return [...(clients || [])].filter(c => c && String(c.name || '').trim())
+    .filter(c => {
+      if (!words.length) return true;
+      const hay = fold([c.name, c.contactName, c.email, c.company].filter(Boolean).join(' '));
+      return words.every(w => hay.includes(w)) || (tel.length >= 3 && digits(c.phone).includes(tel));
+    })
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), 'fr', { sensitivity: 'base' }));
+}
+
+// Request form after picking a client: name, e-mail, phone and civility come from the file.
+export function fillFromClient(f, c) {
+  return { ...f, name: c.name || '', email: c.email || '', phone: c.phone || '', civility: c.civility || f.civility || '' };
+}
+
+// { client, isNew }: the client to save for this request. An existing one only gets its
+// missing contact fields; a new one is created with what was typed. null without a name.
+export function requestClient(f, clients, id = () => crypto.randomUUID()) {
   const found = findClient(clients, f);
-  const email = String(f.email).trim(), phone = String(f.phone).trim();
+  const email = String(f.email || '').trim(), phone = String(f.phone || '').trim();
+  if (!found && !String(f.name || '').trim()) return null;
   const client = found
     ? { id: found.id, ...(!found.email && email ? { email } : {}), ...(!found.phone && phone ? { phone } : {}), ...(f.civility && found.civility !== f.civility ? { civility: f.civility } : {}) }
     : { id: id(), name: String(f.name).trim(), type: 'Particulier', email, phone, ...(f.civility ? { civility: f.civility } : {}) };
+  return { client, isNew: !found };
+}
+
+export function buildRequest(f, clients, { dep, arr, currency = 'EUR', id = () => crypto.randomUUID() } = {}) {
+  const { client, isNew } = requestClient(f, clients, id);
+  const found = !isNew;
   const lines = [
     f.trip === 'return' ? `Aller-retour${f.returnDate ? ', retour le ' + dmy(f.returnDate) : ''}.`
       : f.trip === 'multi' ? 'Multi-destinations :\n' + legLines(f).map(l => '- ' + l).join('\n') : 'Aller simple.',

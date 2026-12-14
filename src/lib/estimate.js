@@ -129,6 +129,8 @@ const fboIcao = f => String(f.airport || '').split('/')[0].trim().toUpperCase();
 
 // Airport fees of a trip from the fee grids of the directory's FBOs: one turnaround per airport visited
 // (first departure, then each arrival) and, when published, a fee per passenger and per movement.
+// An airport without a grid of its own gets the average of the published grids for the same weight
+// (ABDEL 2026-12-14: « les autres champs ne sont pas automatisés »), marked `ref` and listed in `missing`.
 export function airportFees(data, legs, type, pax = 0, currency = 'EUR') {
   const t = mtowOf(type);
   const grids = (data.fbos || []).filter(f => f.feeGrid?.bands?.length);
@@ -137,23 +139,78 @@ export function airportFees(data, legs, type, pax = 0, currency = 'EUR') {
     if (i === 0 || icaoOf(legs[i - 1][1]) !== icaoOf(a)) visits.push(a);
     visits.push(b);
   });
+  const rates = data.settings?.rates;
+  const bandFee = (f, w) => { const band = f.feeGrid.bands.find(([max]) => w < max); return band ? convert(band[1], f.feeGrid.currency || 'EUR', currency, rates) : null; };
+  const refHits = t ? grids.map(f => ({ f, fee: bandFee(f, t) })).filter(x => x.fee != null) : [];
+  const reference = refHits.length ? refHits.reduce((s, x) => s + x.fee, 0) / refHits.length : null;
   const detail = [], missing = [];
   let total = 0, paxTotal = 0;
   for (const ap of visits) {
     const code = icaoOf(ap);
     const f = grids.find(g => fboIcao(g) === code);
-    if (!f || !t) { if (code && !missing.includes(code)) missing.push(code); continue; }
-    const band = f.feeGrid.bands.find(([max]) => t < max);
-    if (!band) { missing.push(code); continue; }
-    const fee = convert(band[1], f.feeGrid.currency || 'EUR', currency, data.settings?.rates);
-    total += fee;
-    detail.push({ airport: code, fbo: f.name, amount: Math.round(fee) });
+    const fee = f && t ? bandFee(f, t) : null;
+    if (fee != null) { total += fee; detail.push({ airport: code, fbo: f.name, amount: Math.round(fee) }); continue; }
+    if (code && !missing.includes(code)) missing.push(code);
+    if (reference != null) { total += reference; detail.push({ airport: code, amount: Math.round(reference), ref: true }); }
   }
   for (const [a, b] of legs) for (const ap of [a, b]) {
     const f = grids.find(g => fboIcao(g) === icaoOf(ap));
-    if (f?.feeGrid.paxFee && pax > 0) paxTotal += convert(f.feeGrid.paxFee * pax, f.feeGrid.currency || 'EUR', currency, data.settings?.rates);
+    if (f?.feeGrid.paxFee && pax > 0) paxTotal += convert(f.feeGrid.paxFee * pax, f.feeGrid.currency || 'EUR', currency, rates);
   }
-  return { total: Math.round(total), pax: Math.round(paxTotal), detail, missing, mtowT: t };
+  return { total: Math.round(total), pax: Math.round(paxTotal), detail, missing, mtowT: t,
+    reference: reference == null ? null : Math.round(reference), referenceFrom: refHits.map(x => x.f.airportName || x.f.city || x.f.name) };
+}
+
+// French solidarity tax on air tickets, business aviation rate (tarif de solidarité, « aviation d'affaires »,
+// aircraft of 19 seats or fewer), per passenger embarked in France, since 1 March 2025 (ministry notice, January 2026).
+export const TSBA = {
+  source: { label: 'Taxe de solidarité sur les billets d’avion, tarif aviation d’affaires (notice du ministère, janv. 2026)', url: 'https://www.ecologie.gouv.fr/sites/default/files/documents/ts_notice_fr_2026.pdf' },
+  // [européenne ou assimilée, intermédiaire (1 000 à 5 500 km), lointaine (> 5 500 km)], EUR per passenger
+  turboprop: [210, 675, 1025],
+  jet: [420, 1015, 2100]
+};
+// Embarking here pays the tax (metropolitan France and overseas departments); « européenne ou assimilée » destinations.
+const TSBA_FROM = new Set(['FR', 'GP', 'MQ', 'GF', 'RE', 'YT']);
+const TSBA_EUROPE = new Set(['FR', 'GP', 'MQ', 'GF', 'RE', 'YT', 'BL', 'MF', 'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'GR', 'HR', 'HU',
+  'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK', 'IS', 'LI', 'NO', 'CH', 'AD', 'MC', 'GB', 'SM']);
+
+// Passenger taxes of a trip: the French solidarity tax on each leg that leaves France.
+export function passengerTaxes(data, legs, type, pax = 0, currency = 'EUR') {
+  const rates = data.settings?.rates;
+  const grid = type?.category === 'Turbopropulseur' ? TSBA.turboprop : TSBA.jet;
+  const detail = [];
+  let total = 0;
+  if (pax > 0 && !(type?.seats > 19)) {
+    for (const [a, b] of legs) {
+      if (!TSBA_FROM.has(a.country)) continue;
+      const band = TSBA_EUROPE.has(b.country) ? 0 : distanceKm(a, b) <= 5500 ? 1 : 2;
+      const amount = convert(grid[band] * pax, 'EUR', currency, rates);
+      total += amount;
+      detail.push({ from: icaoOf(a), to: icaoOf(b), band: ['européenne', 'intermédiaire', 'lointaine'][band], amount: Math.round(amount) });
+    }
+  }
+  return { total: Math.round(total), detail, pax };
+}
+
+// Catering: a flat amount per passenger and per leg (simple meal tray from an aviation caterer), indicative.
+// Not a published price: the broker can change it in Paramètres (settings.cateringPerPax, EUR).
+export const CATERING_PER_PAX_EUR = 60;
+export function cateringCost(data, legs, pax = 0, currency = 'EUR') {
+  const per = Number(data.settings?.cateringPerPax) > 0 ? Number(data.settings.cateringPerPax) : CATERING_PER_PAX_EUR;
+  const perPax = convert(per, 'EUR', currency, data.settings?.rates);
+  return { total: Math.round(perPax * pax * legs.length), perPax: Math.round(perPax), pax, legs: legs.length };
+}
+
+// Fees, taxes and catering of a trip, for the lines that come on top of a price that excludes them.
+// Without a passenger count, the seats of the aircraft are used (and said so in the note).
+export function tripExtras(data, legs, type, pax = 0, currency = 'EUR') {
+  const n = Number(pax) > 0 ? Number(pax) : (Number(type?.seats) > 0 && type.seats <= 19 ? Number(type.seats) : 0);
+  return {
+    paxAssumed: !(Number(pax) > 0) && n > 0, paxCount: n,
+    fees: airportFees(data, legs, type, n, currency),
+    taxes: passengerTaxes(data, legs, type, n, currency),
+    catering: cateringCost(data, legs, n, currency)
+  };
 }
 
 // Estimate for a target { opAircraftId, operatorId, typeKey } over the given legs, in `currency`.
@@ -175,8 +232,9 @@ export function estimateFlight(data, target, legs, currency = 'EUR', { pax = 0 }
   const published = type && PUBLIC_RATES.byType[type.key];
   if (published) {
     const perHour = Math.round(convert(published, PUBLIC_RATES.currency, currency, rates));
-    const fees = airportFees(data, legs, type, Number(pax) || 0, currency);
-    return { hours, perHour, total: Math.round(perHour * hours), count: 0, basis: 'grille publique du modèle', source: 'public', allIn: false, fees,
+    const x = tripExtras(data, legs, type, pax, currency);
+    return { hours, perHour, total: Math.round(perHour * hours), count: 0, basis: 'grille publique du modèle', source: 'public', allIn: false, extras: 2,
+      fees: x.fees, taxes: x.taxes, catering: x.catering, paxCount: x.paxCount, paxAssumed: x.paxAssumed,
       sourceLabel: PUBLIC_RATES.source.label, sourceUrl: PUBLIC_RATES.source.url };
   }
   const range = type && MARKET_RATES.categories[type.category];
@@ -202,12 +260,29 @@ export function linesFromEstimate(e) {
   return [
     { label: aircraft, amount: e.total },
     { label: fees, amount: e.fees?.total || '' },
-    { label: taxes, amount: e.fees?.pax || '' },
-    { label: catering, amount: '' }
+    { label: taxes, amount: paxTaxTotal(e) || '' },
+    { label: catering, amount: e.catering?.total || '' }
   ];
 }
 
-export const estimateTotal = e => (e?.total || 0) + (e?.allIn === false ? (e.fees?.total || 0) + (e.fees?.pax || 0) : 0);
+// Per-passenger airport fees from the FBO grids plus the solidarity tax.
+const paxTaxTotal = e => (e?.fees?.pax || 0) + (e?.taxes?.total || 0);
+
+export const estimateTotal = e => (e?.total || 0) + (e?.allIn === false ? (e.fees?.total || 0) + paxTaxTotal(e) + (e.catering?.total || 0) : 0);
+
+// Lines of a quote whose fee, tax and catering amounts are still empty (or 0) get the estimate's,
+// the amounts already typed are kept.
+export function fillEmptyLines(lines, e) {
+  if (!e?.total || e.allIn !== false) return lines;
+  const est = linesFromEstimate(e);
+  const out = (lines || []).map(l => {
+    if (Number(l.amount)) return l;
+    const hit = est.slice(1).find(x => x.label === l.label);
+    return hit && hit.amount ? { ...l, amount: hit.amount } : l;
+  });
+  for (const x of est.slice(1)) if (x.amount && !out.some(l => l.label === x.label)) out.push(x);
+  return out;
+}
 
 // One sentence explaining an estimate, shown under the quote lines.
 export function estimateNote(e, money) {
@@ -216,10 +291,17 @@ export function estimateNote(e, money) {
   if (!e.total) return `Environ ${h} h de vol. Aucun prix enregistré ni tarif public pour ce type d'appareil : saisissez la cotation reçue (ou un tarif horaire dans Flotte).`;
   if (e.source === 'public') {
     const f = e.fees || {};
-    const feeTxt = f.detail?.length
-      ? ` Redevances d'après les grilles publiées : ${f.detail.map(d => `${d.airport} ${money(d.amount)}`).join(', ')}${f.missing?.length ? ` ; à demander pour ${f.missing.join(', ')}` : ''}.`
-      : ` Redevances et taxes non publiées pour ${f.missing?.join(', ') || 'ces aéroports'} : à demander au FBO.`;
-    return `Tarif indicatif : environ ${h} h × ${money(e.perHour)}/h (${e.sourceLabel}, hors taxes et redevances ; minimum facturable habituel de 2 à 3 h par jour).${feeTxt} À confirmer avec la cotation de l'opérateur.`;
+    const own = (f.detail || []).filter(d => !d.ref);
+    let feeTxt = own.length ? ` Redevances d'après les grilles publiées : ${own.map(d => `${d.airport} ${money(d.amount)}`).join(', ')}.` : '';
+    if (f.missing?.length) feeTxt += f.reference != null
+      ? ` Pour ${f.missing.join(', ')} (pas de grille dans l'annuaire) : ${money(f.reference)} par escale, moyenne des barèmes publiés (${f.referenceFrom.join(', ')}) ; à confirmer avec le FBO.`
+      : ` Redevances non publiées pour ${f.missing.join(', ')} : à demander au FBO.`;
+    const pax = e.paxCount ? `${e.paxCount} passager${e.paxCount > 1 ? 's' : ''}${e.paxAssumed ? ' (capacité de l’appareil, nombre de passagers non précisé)' : ''}` : '';
+    const tx = e.taxes?.detail?.length
+      ? ` Taxes passagers : taxe de solidarité aviation d'affaires au départ de France (${e.taxes.detail.map(d => `${d.from}→${d.to} ${d.band}`).join(', ')}), ${pax}.`
+      : e.taxes ? ` Taxes passagers : pas de taxe de solidarité (aucun départ de France)${e.fees?.pax ? ', redevances passagers des grilles publiées seulement' : ''} ; taxes locales à confirmer.` : '';
+    const cat = e.catering?.total ? ` Restauration : ${money(e.catering.perPax)} par passager et par vol (forfait indicatif, modifiable dans Paramètres), ${pax}.` : '';
+    return `Tarif indicatif : environ ${h} h × ${money(e.perHour)}/h (${e.sourceLabel}, hors taxes et redevances ; minimum facturable habituel de 2 à 3 h par jour).${feeTxt}${tx}${cat} À confirmer avec la cotation de l'opérateur.`;
   }
   if (e.source === 'market') return `Tarif indicatif : environ ${h} h × ${money(e.perHour)}/h, milieu de la fourchette de la catégorie (${e.sourceLabel}). À confirmer avec la cotation de l'opérateur.`;
   return `Estimation automatique : environ ${h} h de vol × ${money(e.perHour)}/h, médiane de ${e.count} prix d'opérateur pour ${e.basis}. Montants modifiables.`;

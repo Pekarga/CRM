@@ -55,7 +55,7 @@ test('grille publique : tarif du modèle (hors redevances) puis redevances des F
   assert.equal(e.perHour, PUBLIC_RATES.byType.xls);
   assert.equal(e.allIn, false);
   // Charleroi publishes its handling grid: XLS (≈ 9,5 t, catégorie) → 429,26 € ; 4 pax × 10,07 € à l’arrivée.
-  assert.deepEqual(e.fees.detail.map(d => d.airport), ['EBCI']);
+  assert.deepEqual(e.fees.detail.filter(d => !d.ref).map(d => d.airport), ['EBCI']);
   assert.deepEqual(e.fees.missing, ['LFPB']);
   assert.ok(e.fees.pax > 0);
   const lines = linesFromEstimate(e);
@@ -81,4 +81,34 @@ test('un devis resté à l’estimation publique ne devient pas un prix enregist
   assert.equal(priceObservations({ ...data, quotes: [q] }).length, 0);
   q.lines[0].amount = estimateTotal(e) + 500;
   assert.equal(priceObservations({ ...data, quotes: [q] }).length, 1);
+});
+
+test('lignes automatiques : redevances (grille ou moyenne), taxe de solidarité, restauration', async () => {
+  const { linesFromEstimate, estimateTotal, fillEmptyLines, TSBA, CATERING_PER_PAX_EUR, estimateNote } = await import('../src/lib/estimate.js');
+  const { FBO_SEED } = await import('../src/lib/fbo-seed.js');
+  const data = { settings: { rates: { USD: 1.1 } }, opAircraft: [], deals: [], quotes: [], fbos: FBO_SEED };
+  // Paris → Dakar → Paris, 4 pax, jet: every airport gets a fee, TSBA « intermédiaire » on the leg leaving Paris.
+  const trip = [[findAirport('LFPB'), findAirport('GOBD')], [findAirport('GOBD'), findAirport('LFPB')]];
+  const e = estimateFlight(data, { typeKey: 'cl605' }, trip, 'EUR', { pax: 4 });
+  const lines = linesFromEstimate(e);
+  assert.ok(lines.every(l => Number(l.amount) > 0), JSON.stringify(lines));
+  assert.ok(e.fees.detail.some(d => d.ref));
+  assert.equal(e.taxes.total, TSBA.jet[1] * 4);
+  assert.equal(e.catering.total, CATERING_PER_PAX_EUR * 4 * 2);
+  assert.equal(lines.reduce((s, l) => s + l.amount, 0), estimateTotal(e));
+  assert.match(estimateNote(e, v => `${v} €`), /solidarité/);
+  // Turboprop to Geneva = « européenne » ; no departure from France = no TSBA.
+  assert.equal(estimateFlight(data, { typeKey: 'pc12' }, legs, 'EUR', { pax: 2 }).taxes.total, TSBA.turboprop[0] * 2);
+  assert.equal(estimateFlight(data, { typeKey: 'xls' }, [[findAirport('GOBD'), findAirport('DIAP')]], 'EUR', { pax: 2 }).taxes.total, 0);
+  // Without passengers, the aircraft seats are used.
+  const noPax = estimateFlight(data, { typeKey: 'xls' }, legs, 'EUR');
+  assert.ok(noPax.paxAssumed && noPax.catering.total > 0);
+  // Catering amount from the settings.
+  assert.equal(estimateFlight({ ...data, settings: { ...data.settings, cateringPerPax: 100 } }, { typeKey: 'xls' }, legs, 'EUR', { pax: 1 }).catering.total, 100);
+  // Empty lines are filled, typed amounts kept.
+  const filled = fillEmptyLines([{ label: lines[0].label, amount: 49300 }, { label: lines[1].label, amount: 0 }, { label: lines[2].label, amount: 777 }, { label: lines[3].label, amount: '' }], e);
+  assert.equal(filled[0].amount, 49300);
+  assert.equal(filled[1].amount, lines[1].amount);
+  assert.equal(filled[2].amount, 777);
+  assert.equal(filled[3].amount, lines[3].amount);
 });

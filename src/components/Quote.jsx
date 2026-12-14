@@ -7,7 +7,7 @@ import { countries, countryEn } from '../lib/countries.js';
 import { quoteHtml } from '../lib/quotePdf.js';
 import { validatedQuoteHtml, pdfDecor, quoteRef, withModelCompany } from '../lib/quoteValidatedPdf.js';
 import { Modal, ConfirmButton } from './ui.jsx';
-import { estimateFlight, linesFromEstimate, estimateNote, routeLegs, itineraryLegs } from '../lib/estimate.js';
+import { estimateFlight, linesFromEstimate, estimateNote, routeLegs, itineraryLegs, fillEmptyLines } from '../lib/estimate.js';
 import { TYPE_BY_KEY, matchType } from '../lib/aircraft-types.js';
 
 // Two steps since 0.10.0 (ABDEL): « Devis client » then « Devis validé ». Older statuses stay
@@ -75,6 +75,15 @@ export function QuoteEditor({ initial, onClose, onSaved = onClose }) {
       if (e?.total) return { ...q0, lines: linesFromEstimate(e), estimate: e };
       if (e) return { ...q0, estimate: e };
     }
+    // A quote estimated before 0.29.0 only had the aircraft line: its empty fee, tax and catering lines
+    // are filled now, the amounts already typed stay (ABDEL: « les autres champs ne sont pas automatisés »).
+    if (q0.estimate?.source === 'public' && !q0.estimate.extras) {
+      const e = quoteEstimate(q0, data);
+      if (e?.source === 'public') {
+        const est = { ...e, total: q0.estimate.total, perHour: q0.estimate.perHour };
+        return { ...q0, lines: fillEmptyLines(q0.lines, est), estimate: est };
+      }
+    }
     return q0;
   });
   const reestimate = () => {
@@ -83,6 +92,22 @@ export function QuoteEditor({ initial, onClose, onSaved = onClose }) {
     setQ(o => ({ ...o, estimate: e, ...(e.total ? { lines: linesFromEstimate(e) } : {}) }));
     if (!e.total) notify('Choisissez l’appareil (type connu) pour estimer le prix : aucun tarif enregistré ni public pour cet appareil.');
   };
+  // Changing the passenger count updates the fee, tax and catering lines that still hold the estimate
+  // (a line typed by hand is kept).
+  const setPassengers = v => setQ(o => {
+    const next = { ...o, passengers: v };
+    if (o.estimate?.source !== 'public') return next;
+    const e = quoteEstimate(next, data);
+    if (e?.source !== 'public') return next;
+    const est = { ...e, total: o.estimate.total, perHour: o.estimate.perHour };
+    const before = linesFromEstimate(o.estimate), after = linesFromEstimate(est);
+    const lines = o.lines.map(l => {
+      const i = before.findIndex(x => x.label === l.label);
+      if (i < 1) return l;
+      return (Number(l.amount) || 0) === (Number(before[i].amount) || 0) ? { ...l, amount: after[i].amount } : l;
+    });
+    return { ...next, estimate: est, lines };
+  });
   const money = v => formatMoney(v, q.currency, { compact: false });
   const set = (k, v) => setQ(o => ({ ...o, [k]: v }));
   const setLine = (i, k, v) => setQ(o => ({ ...o, lines: o.lines.map((l, j) => j === i ? { ...l, [k]: v } : l) }));
@@ -122,7 +147,7 @@ export function QuoteEditor({ initial, onClose, onSaved = onClose }) {
         <label>Date du vol<input type="date" value={q.flightDate || ''} onChange={e => set('flightDate', e.target.value)} /></label>
         <label>Appareil<input list="ac-list" value={q.aircraftLabel || ''} onChange={e => setAircraft(e.target.value)} placeholder="ex. Citation XLS+ ou équivalent" /></label>
         <datalist id="ac-list">{data.aircraft.map(a => <option key={a.id} value={`${a.type} ${a.registration}`} />)}{(data.opAircraft || []).filter(a => a.registration).map(a => <option key={a.id} value={`${TYPE_BY_KEY[a.typeKey]?.label || a.typeKey} ${a.registration}`}>{data.operators.find(o => o.id === a.operatorId)?.name || ''}</option>)}</datalist>
-        <label>Passagers<input type="number" value={q.passengers || ''} onChange={e => set('passengers', e.target.value)} /></label>
+        <label>Passagers<input type="number" value={q.passengers || ''} onChange={e => setPassengers(e.target.value)} /></label>
         <label>Devise<select value={q.currency} onChange={e => set('currency', e.target.value)}>{Object.entries(CURRENCIES).map(([k, c]) => <option key={k} value={k}>{c.label} ({c.symbol})</option>)}</select></label>
         <label>Date du devis<input type="date" value={q.date || ''} onChange={e => set('date', e.target.value)} /></label>
         <label>Validité (jours)<input type="number" value={q.validityDays || ''} onChange={e => set('validityDays', e.target.value)} /></label>

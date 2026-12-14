@@ -4,11 +4,13 @@ import { api, isDesktop, isWeb, canBackup } from '../lib/api.js';
 import { XOF_PER_EUR, ACTIVITIES } from '../lib/domain.js';
 import { Head, ConfirmButton } from '../components/ui.jsx';
 import { buildSample } from '../lib/sample.js';
+import { CATERING_PER_PAX_EUR } from '../lib/estimate.js';
 
 export default function Settings() {
   const { data, setSettings, replaceAll, reload, notify } = useApp();
   const [company, setCompany] = useState(data.settings.company);
   const [usd, setUsd] = useState(data.settings.rates.USD);
+  const [cat, setCat] = useState(data.settings.cateringPerPax || CATERING_PER_PAX_EUR);
   const set = (k, v) => setCompany(c => ({ ...c, [k]: v }));
   const empty = { ...data, operators: data.operators, clients: [], aircraft: [], deals: [], flights: [], crew: [], quotes: [], invoices: [], settings: { ...data.settings, counters: { quote: 0, invoice: 0 } } };
 
@@ -33,6 +35,13 @@ export default function Settings() {
           </div>
           <p className="sub">Chaque devis, facture et affaire garde sa propre devise. Le taux ne sert qu'à convertir les totaux affichés (choix €, $ ou FCFA en haut à droite).</p>
           <div className="acts"><button className="btn" onClick={async () => { const n = Number(usd); if (!(n > 0)) return notify('Taux invalide.'); await setSettings({ rates: { ...data.settings.rates, USD: n } }); notify('Taux enregistré.'); }}>Enregistrer le taux</button></div>
+        </section>
+        <section className="panel"><h2>Estimation des devis</h2>
+          <div className="form">
+            <label>Restauration à bord, par passager et par vol (€)<input type="number" step="1" value={cat} onChange={e => setCat(e.target.value)} /></label>
+          </div>
+          <p className="sub">Sert à remplir la ligne « Restauration à bord » des devis estimés automatiquement. Les redevances viennent des grilles des FBO de l'annuaire et les taxes passagers de la taxe de solidarité (départs de France).</p>
+          <div className="acts"><button className="btn" onClick={async () => { const n = Number(cat); if (!(n >= 0)) return notify('Montant invalide.'); await setSettings({ cateringPerPax: n }); notify('Montant enregistré.'); }}>Enregistrer</button></div>
         </section>
         <section className="panel"><h2>Activités suivies</h2>
           <p className="sub">One Sky CRM est réglé pour un broker. Cochez les autres activités si vous les exercez aussi : elles apparaîtront dans le Pipeline et la Vue d'ensemble.</p>

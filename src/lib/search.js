@@ -192,3 +192,26 @@ export function typedKm(query) {
   const n = m ? Number(m[1]) : 0;
   return n > 0 ? n : null;
 }
+
+// Closest base to `dep` of an operator flying this aircraft type (else the same category), for the
+// positioning of a quote whose operator is not chosen yet (ABDEL 2026-12-15: « il n'y a toujours pas
+// le positionnement »). Returns { airport, op, km, match: 'type' | 'catégorie' } or null.
+export function nearestOperatorBase(data, dep, typeKey) {
+  if (!dep) return null;
+  const type = TYPE_BY_KEY[typeKey];
+  const ops = Object.fromEntries((data.operators || []).map(o => [o.id, o]));
+  const bases = {};
+  const best = { type: null, 'catégorie': null };
+  for (const a of data.opAircraft || []) {
+    const op = ops[a.operatorId];
+    if (!op) continue;
+    const match = typeKey && a.typeKey === typeKey ? 'type' : type && TYPE_BY_KEY[a.typeKey]?.category === type.category ? 'catégorie' : null;
+    if (!match) continue;
+    if (!(op.id in bases)) bases[op.id] = operatorBase(op);
+    const b = bases[op.id];
+    if (!b) continue;
+    const km = distanceKm(b, dep);
+    if (!best[match] || km < best[match].km) best[match] = { airport: b, op, km: Math.round(km), match };
+  }
+  return best.type || best['catégorie'];
+}

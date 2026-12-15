@@ -64,9 +64,12 @@ jobs:
 
   # Each new "version" in package.json, pushed on the default branch, publishes a download page
   # with both installers. A version that already has its page is skipped.
+  # Runs even when one installer failed (ABDEL 2026-12-15, « Windows maintenant, Mac ensuite »: GitHub had
+  # no macOS runner for hours). The installers that are ready are published; re-running the failed build
+  # job later adds the missing one to the same version.
   release:
-    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
-    needs: build
+    if: always() && needs.test.result == 'success' && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    needs: [test, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -82,20 +85,25 @@ jobs:
         run: |
           VERSION="$(node -p "require('./package.json').version")"
           TAG="v$VERSION"
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "La version $TAG est déjà publiée."
-            exit 0
-          fi
+          cd installers
           # The app was called AeroDesk before 0.3.0: also publish the installers under the old
           # names so download links shared earlier keep pointing at the latest version.
-          cp installers/OneSkyCRM-Setup.exe installers/AeroDesk-Setup.exe
-          cp installers/OneSkyCRM.dmg installers/AeroDesk.dmg
           # Same installers with the version in their name (ABDEL), e.g. OneSkyCRM-Setup-0.11.0.exe.
-          cp installers/OneSkyCRM-Setup.exe "installers/OneSkyCRM-Setup-$VERSION.exe"
-          cp installers/OneSkyCRM.dmg "installers/OneSkyCRM-$VERSION.dmg"
+          if [ -f OneSkyCRM-Setup.exe ]; then cp OneSkyCRM-Setup.exe AeroDesk-Setup.exe; cp OneSkyCRM-Setup.exe "OneSkyCRM-Setup-$VERSION.exe"; fi
+          if [ -f OneSkyCRM.dmg ]; then cp OneSkyCRM.dmg AeroDesk.dmg; cp OneSkyCRM.dmg "OneSkyCRM-$VERSION.dmg"; fi
           # Web version (Hostinger) under a stable name too.
-          cp "installers/OneSkyCRM-Web-$VERSION.zip" installers/OneSkyCRM-Web.zip
-          gh release create "$TAG" installers/* \
+          if [ -f "OneSkyCRM-Web-$VERSION.zip" ]; then cp "OneSkyCRM-Web-$VERSION.zip" OneSkyCRM-Web.zip; fi
+          ls -la
+          if [ -z "$(ls)" ]; then echo "Aucun fichier à publier."; exit 1; fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # Already published: add the installers that were missing (e.g. the .dmg built later).
+            HAVE="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+            for f in *; do
+              if ! printf '%s\n' "$HAVE" | grep -qxF "$f"; then gh release upload "$TAG" "$f" --repo "$GITHUB_REPOSITORY"; fi
+            done
+            exit 0
+          fi
+          gh release create "$TAG" * \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "One Sky CRM $TAG" \

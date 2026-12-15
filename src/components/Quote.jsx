@@ -8,7 +8,7 @@ import { quoteHtml } from '../lib/quotePdf.js';
 import { validatedQuoteHtml, pdfDecor, quoteRef, withModelCompany } from '../lib/quoteValidatedPdf.js';
 import { Modal, ConfirmButton } from './ui.jsx';
 import { estimateFlight, linesFromEstimate, estimateNote, routeLegs, itineraryLegs, fillEmptyLines, POSITIONING_LABEL } from '../lib/estimate.js';
-import { findAirport, operatorBase, airportLabel } from '../lib/search.js';
+import { findAirport, operatorBase, airportLabel, nearestOperatorBase } from '../lib/search.js';
 import { TYPE_BY_KEY, matchType } from '../lib/aircraft-types.js';
 
 // Two steps since 0.10.0 (ABDEL): « Devis client » then « Devis validé ». Older statuses stay
@@ -59,17 +59,29 @@ export function quoteEstimate(q, data) {
   const { opAc, type } = quoteAircraft(q, data);
   const legs = q.legs?.length ? itineraryLegs(q.legs) : [];
   const pax = Math.max(Number(q.passengers) || 0, ...(q.legs || []).map(l => Number(l.pax) || 0));
-  const base = quoteBase(q, data).airport;
-  return estimateFlight(data, { opAircraftId: opAc?.id, operatorId: q.operatorId || opAc?.operatorId, typeKey: type?.key }, legs.length ? legs : routeLegs(q.route), q.currency || 'EUR', { pax, base });
+  const trip = legs.length ? legs : routeLegs(q.route);
+  const b = quoteBase(q, data, trip[0]?.[0], type?.key);
+  return estimateFlight(data, { opAircraftId: opAc?.id, operatorId: q.operatorId || opAc?.operatorId, typeKey: type?.key }, trip, q.currency || 'EUR', { pax, base: b.airport, baseFrom: b.from });
 }
 
-// Base of the aircraft for the positioning: the one typed on the quote, else the operator's base.
-export function quoteBase(q, data) {
+// Base of the aircraft for the positioning: the one typed on the quote, else the operator's base,
+// else the closest base of an operator of the directory flying this type (or category).
+export function quoteBase(q, data, dep, typeKey) {
   const typed = String(q.positioningBase || '').trim();
-  if (typed) return { airport: findAirport(typed), typed: true };
+  if (typed) return { airport: findAirport(typed), typed: true, from: 'saisie' };
   const opId = q.operatorId || quoteAircraft(q, data).opAc?.operatorId;
   const op = opId && (data.operators || []).find(o => o.id === opId);
-  return { airport: op ? operatorBase(op) : null, typed: false };
+  const own = op ? operatorBase(op) : null;
+  if (own) return { airport: own, typed: false, from: `base de l’opérateur ${op.name}`, label: 'base de l’opérateur' };
+  if (dep === undefined) {
+    const { type } = quoteAircraft(q, data);
+    const legs = q.legs?.length ? itineraryLegs(q.legs) : [];
+    dep = (legs.length ? legs : routeLegs(q.route))[0]?.[0];
+    typeKey = type?.key;
+  }
+  const near = nearestOperatorBase(data, dep, typeKey);
+  if (near) return { airport: near.airport, typed: false, from: `base la plus proche d’un opérateur de l’annuaire avec ce ${near.match === 'type' ? 'type' : 'type de catégorie'} (${near.op.name})`, label: `${near.op.name}, le plus proche` };
+  return { airport: null, typed: false };
 }
 
 export function QuoteEditor({ initial, onClose, onSaved = onClose }) {
@@ -94,6 +106,12 @@ export function QuoteEditor({ initial, onClose, onSaved = onClose }) {
         const est = { ...e, total: q0.estimate.total, perHour: q0.estimate.perHour, positioning: q0.estimate.positioning };
         return { ...q0, lines: fillEmptyLines(q0.lines, est), estimate: est };
       }
+    }
+    // An estimated quote without a positioning line (before 0.32.0) gets it on opening.
+    if (q0.estimate?.perHour && !(q0.lines || []).some(l => l.label === POSITIONING_LABEL)) {
+      const e = quoteEstimate(q0, data);
+      const p = e?.perHour ? positioningOf(e, q0.estimate.perHour) : null;
+      return { ...q0, estimate: { ...q0.estimate, positioning: p }, lines: [...q0.lines.slice(0, 1), { label: POSITIONING_LABEL, amount: p?.amount || '' }, ...q0.lines.slice(1)] };
     }
     return q0;
   });
@@ -129,8 +147,8 @@ export function QuoteEditor({ initial, onClose, onSaved = onClose }) {
     const i = o.lines.findIndex(l => l.label === POSITIONING_LABEL);
     let lines = o.lines;
     if (i >= 0 && (Number(o.lines[i].amount) || 0) !== old) return { ...next, estimate: { ...o.estimate, positioning: p } };
-    if (i >= 0) lines = p?.amount ? o.lines.map((l, j) => j === i ? { ...l, amount: p.amount } : l) : o.lines.filter((_, j) => j !== i);
-    else if (p?.amount) lines = [...o.lines.slice(0, 1), { label: POSITIONING_LABEL, amount: p.amount }, ...o.lines.slice(1)];
+    if (i >= 0) lines = o.lines.map((l, j) => j === i ? { ...l, amount: p?.amount || '' } : l);
+    else lines = [...o.lines.slice(0, 1), { label: POSITIONING_LABEL, amount: p?.amount || '' }, ...o.lines.slice(1)];
     return { ...next, estimate: { ...o.estimate, positioning: p }, lines };
   });
   const base = quoteBase(q, data);
@@ -178,7 +196,7 @@ export function QuoteEditor({ initial, onClose, onSaved = onClose }) {
         <label>Date du devis<input type="date" value={q.date || ''} onChange={e => set('date', e.target.value)} /></label>
         <label>Validité (jours)<input type="number" value={q.validityDays || ''} onChange={e => set('validityDays', e.target.value)} /></label>
         <label>Statut<select value={q.status} onChange={e => set('status', e.target.value)}>{[...new Set([...QUOTE_STATUS, q.status].filter(Boolean))].map(s => <option key={s} value={s}>{STATUS_LABEL[s] || s}</option>)}</select></label>
-        <label>Base de l'appareil (positionnement)<input list="base-list" value={q.positioningBase || ''} onChange={e => setBase(e.target.value)} placeholder={!base.typed && base.airport ? airportLabel(base.airport) + ' (base de l’opérateur)' : 'ex. Paris (LFPB)'} /></label>
+        <label>Base de l'appareil (positionnement)<input list="base-list" value={q.positioningBase || ''} onChange={e => setBase(e.target.value)} placeholder={!base.typed && base.airport ? `${airportLabel(base.airport)} (${base.label})` : 'ex. Paris (LFPB)'} /></label>
         <datalist id="base-list">{[...new Map((data.operators || []).map(operatorBase).filter(Boolean).map(a => [a.code, a])).values()].map(a => <option key={a.code} value={`${a.city || a.name} (${a.code})`} />)}</datalist>
         <label className="full">Prix du vol (lignes du devis)
           <table className="lines"><tbody>

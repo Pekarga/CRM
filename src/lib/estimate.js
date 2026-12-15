@@ -110,8 +110,11 @@ export function priceObservations(data) {
     const ac = opAc(q.opAircraftId);
     const type = TYPE_BY_KEY[ac?.typeKey] || matchType(q.aircraftLabel);
     const legs = q.legs?.length ? itineraryLegs(q.legs) : [];
-    const h = flightHours(legs.length ? legs : routeLegs(q.route), type);
-    if (!h) continue;
+    const trip = flightHours(legs.length ? legs : routeLegs(q.route), type);
+    if (!trip) continue;
+    // A priced positioning line counts its empty flight hours too.
+    const positioned = (q.lines || []).some(l => l.label === POSITIONING_LABEL && Number(l.amount) > 0);
+    const h = trip + (positioned ? Number(q.estimate?.positioning?.hours) || 0 : 0);
     out.push({ source: 'quote', opAircraftId: q.opAircraftId || null, operatorId: q.operatorId || null, typeKey: type?.key || null, perHour: eur(total, q.currency) / h });
   }
   return out;
@@ -215,11 +218,12 @@ export function tripExtras(data, legs, type, pax = 0, currency = 'EUR') {
 
 // Estimate for a target { opAircraftId, operatorId, typeKey } over the given legs, in `currency`.
 // Returns null when the trip is unknown; { hours, basis } without total when no price is known at all.
-export function estimateFlight(data, target, legs, currency = 'EUR', { pax = 0, base = null } = {}) {
+export function estimateFlight(data, target, legs, currency = 'EUR', { pax = 0, base = null, baseFrom = '' } = {}) {
   const e = estimateTrip(data, target, legs, currency, { pax });
   if (!e?.perHour) return e;
   const type = TYPE_BY_KEY[target.typeKey] || null;
-  return { ...e, positioning: positioning(legs, base, type, e.perHour) };
+  const p = positioning(legs, base, type, e.perHour);
+  return { ...e, positioning: p && baseFrom ? { ...p, baseFrom } : p };
 }
 
 // Positioning (ABDEL 2026-12-14: « ajoute le positionnement et calculer automatiquement »): the empty
@@ -280,7 +284,8 @@ export function estimatedLines(total) {
 // Quote lines of an estimate. An all-inclusive price is split with the usual shares; a published hourly rate
 // (fees not included) fills the aircraft line, then the airport fees found in the FBO fee grids.
 export const POSITIONING_LABEL = 'Positionnement (vols à vide base ↔ départ / arrivée)';
-const positioningLine = e => e?.positioning?.amount ? [{ label: POSITIONING_LABEL, amount: e.positioning.amount }] : [];
+// Always shown, so the broker sees it even when it is nil or the base is unknown (ABDEL 2026-12-15).
+const positioningLine = e => [{ label: POSITIONING_LABEL, amount: e?.positioning?.amount || '' }];
 
 export function linesFromEstimate(e) {
   if (!e?.total) return estimatedLines(null);
@@ -323,9 +328,9 @@ export function estimateNote(e, money) {
 function positioningNote(e, money) {
   if (!e.total) return '';
   const p = e.positioning;
-  if (!p) return ' Positionnement : base de l’appareil inconnue, indiquez-la dans « Base de l’appareil » pour le calculer.';
+  if (!p) return ' Positionnement : base de l’appareil inconnue (aucun opérateur de l’annuaire avec ce type), indiquez-la dans « Base de l’appareil » pour le calculer.';
   if (!p.legs.length) return ` Positionnement : aucun, l’appareil part de sa base (${p.base}) et y revient.`;
-  return ` Positionnement depuis la base ${p.baseLabel} (${p.base}) : ${p.legs.map(l => `${l.from}→${l.to} ${l.km.toLocaleString('fr-FR')} km`).join(', ')}, environ ${p.hours.toLocaleString('fr-FR')} h × ${money(p.perHour)}/h = ${money(p.amount)}.`;
+  return ` Positionnement depuis ${p.baseLabel} (${p.base})${p.baseFrom ? `, ${p.baseFrom}` : ''} : ${p.legs.map(l => `${l.from}→${l.to} ${l.km.toLocaleString('fr-FR')} km`).join(', ')}, environ ${p.hours.toLocaleString('fr-FR')} h × ${money(p.perHour)}/h = ${money(p.amount)}.`;
 }
 
 function estimateTripNote(e, money) {

@@ -60,13 +60,14 @@ test('grille publique : tarif du modèle (hors redevances) puis redevances des F
   assert.ok(e.fees.pax > 0);
   const lines = linesFromEstimate(e);
   assert.equal(lines[0].amount, e.total);
-  assert.equal(lines[1].amount, e.fees.total);
+  assert.equal(lines[1].amount, '', 'positionnement : base inconnue');
+  assert.equal(lines[2].amount, e.fees.total);
   assert.equal(lines.reduce((s, l) => s + (Number(l.amount) || 0), 0), estimateTotal(e));
   assert.match(estimateNote(e, v => `${v} $`), /Paramount/);
   // No published model rate → mid-point of the category range (all-inclusive, shares).
   const m = estimateFlight(data, { typeKey: 'c510' }, crl, 'EUR');
   assert.equal(m.source, 'market');
-  assert.equal(linesFromEstimate(m).reduce((s, l) => s + l.amount, 0), m.total);
+  assert.equal(linesFromEstimate(m).reduce((s, l) => s + (Number(l.amount) || 0), 0), m.total);
   // A recorded price always wins over the grids.
   const rec = estimateFlight({ ...data, opAircraft: [{ id: 'a', typeKey: 'xls', hourlyRate: 4000 }] }, { opAircraftId: 'a', typeKey: 'xls' }, crl, 'EUR');
   assert.equal(rec.source, 'recorded');
@@ -84,13 +85,13 @@ test('un devis resté à l’estimation publique ne devient pas un prix enregist
 });
 
 test('lignes automatiques : redevances (grille ou moyenne), taxe de solidarité, restauration', async () => {
-  const { linesFromEstimate, estimateTotal, fillEmptyLines, TSBA, CATERING_PER_PAX_EUR, estimateNote } = await import('../src/lib/estimate.js');
+  const { linesFromEstimate, estimateTotal, fillEmptyLines, TSBA, CATERING_PER_PAX_EUR, estimateNote, POSITIONING_LABEL } = await import('../src/lib/estimate.js');
   const { FBO_SEED } = await import('../src/lib/fbo-seed.js');
   const data = { settings: { rates: { USD: 1.1 } }, opAircraft: [], deals: [], quotes: [], fbos: FBO_SEED };
   // Paris → Dakar → Paris, 4 pax, jet: every airport gets a fee, TSBA « intermédiaire » on the leg leaving Paris.
   const trip = [[findAirport('LFPB'), findAirport('GOBD')], [findAirport('GOBD'), findAirport('LFPB')]];
-  const e = estimateFlight(data, { typeKey: 'cl605' }, trip, 'EUR', { pax: 4 });
-  const lines = linesFromEstimate(e);
+  const e = estimateFlight(data, { typeKey: 'cl605' }, trip, 'EUR', { pax: 4, base: findAirport('LFPB') });
+  const lines = linesFromEstimate(e).filter(l => l.label !== POSITIONING_LABEL);
   assert.ok(lines.every(l => Number(l.amount) > 0), JSON.stringify(lines));
   assert.ok(e.fees.detail.some(d => d.ref));
   assert.equal(e.taxes.total, TSBA.jet[1] * 4);
@@ -123,13 +124,24 @@ test('positionnement : vols à vide base → départ et arrivée → base, au m�
   const lines = linesFromEstimate(e);
   assert.equal(lines[1].label, POSITIONING_LABEL);
   assert.equal(lines.reduce((s, l) => s + (Number(l.amount) || 0), 0), estimateTotal(e));
-  assert.match(estimateNote(e, v => `${v} €`), /Positionnement depuis la base/);
+  assert.match(estimateNote(e, v => `${v} €`), /Positionnement depuis /);
   // Aller-retour from the base: nothing to position.
   const ar = estimateFlight(data, { typeKey: 'xls' }, [[findAirport('LFPB'), findAirport('EGKK')], [findAirport('EGKK'), findAirport('LFPB')]], 'EUR', { base: findAirport('LFPB') });
   assert.equal(ar.positioning.amount, 0);
-  assert.equal(linesFromEstimate(ar).some(l => l.label === POSITIONING_LABEL), false);
+  assert.equal(linesFromEstimate(ar).find(l => l.label === POSITIONING_LABEL).amount, '');
   // Unknown base: no line, the note asks for it.
   const nb = estimateFlight(data, { typeKey: 'xls' }, trip, 'EUR', { pax: 3 });
   assert.equal(nb.positioning, null);
   assert.match(estimateNote(nb, v => `${v} €`), /base de l’appareil inconnue/);
+});
+
+test('positionnement sans opérateur choisi : base la plus proche d’un opérateur avec ce type', async () => {
+  const { nearestOperatorBase } = await import('../src/lib/search.js');
+  const data = { operators: [{ id: 'o1', name: 'Loin', airports: 'GOBD' }, { id: 'o2', name: 'Près', airports: 'LFPB' }, { id: 'o3', name: 'Autre type', airports: 'EGLF' }],
+    opAircraft: [{ operatorId: 'o1', typeKey: 'xls' }, { operatorId: 'o2', typeKey: 'xls' }, { operatorId: 'o3', typeKey: 'g650' }] };
+  const n = nearestOperatorBase(data, findAirport('EGKK'), 'xls');
+  assert.equal(n.op.name, 'Près');
+  assert.equal(n.airport.code, 'LFPB');
+  assert.equal(n.match, 'type');
+  assert.equal(nearestOperatorBase(data, null, 'xls'), null);
 });

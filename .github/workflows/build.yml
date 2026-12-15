@@ -39,9 +39,9 @@ jobs:
             script: dist:win
             files: release/*.exe
             name: OneSkyCRM-Windows
-          # Apple Silicon runner: the Intel pool (macos-15-intel) stopped starting jobs in Dec. 2026 (cancelled after
+          # macOS 14 Apple Silicon runner: the macos-15-intel and macos-latest pools stopped starting jobs in Dec. 2026 (cancelled after
           # 15 min in queue). The .dmg stays universal (Intel + Apple Silicon).
-          - os: macos-latest
+          - os: macos-14
             script: dist:mac
             files: release/*.dmg
             name: OneSkyCRM-macOS

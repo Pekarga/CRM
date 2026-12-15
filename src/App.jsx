@@ -106,6 +106,12 @@ export default function App() {
       <div className="app">
         <aside className="side">
           <button type="button" className="brand" onClick={() => setTab('overview')} title="Vue d'ensemble" aria-label="One Sky, Many Worlds : retour à la vue d'ensemble"><img src={logoUrl} alt="" className="logo-img" /><img src={iconUrl} alt="" className="logo-icon" /></button>
+          <div className="cur-block">
+            <span className="nav-title" id="cur-label">Devise d'affichage</span>
+            <div className="seg" role="group" aria-labelledby="cur-label">
+              {Object.entries(CURRENCIES).map(([k, c]) => <button key={k} aria-pressed={ctx.cur === k} title={c.label} onClick={() => ctx.setSettings({ displayCurrency: k })}>{c.symbol}</button>)}
+            </div>
+          </div>
           <nav className="nav" aria-label="Menu principal">
             {GROUPS.map(([g, keys]) => (
               <div className="nav-group" key={g}><div className="nav-title">{g}</div>{keys.map(k => NavItem(byKey(k)))}</div>
@@ -113,12 +119,6 @@ export default function App() {
           </nav>
           <div className="side-foot">
             {NavItem(byKey('settings'))}
-            <div className="cur-block">
-              <span className="nav-title" id="cur-label">Devise d'affichage</span>
-              <div className="seg" role="group" aria-labelledby="cur-label">
-                {Object.entries(CURRENCIES).map(([k, c]) => <button key={k} aria-pressed={ctx.cur === k} title={c.label} onClick={() => ctx.setSettings({ displayCurrency: k })}>{c.symbol}</button>)}
-              </div>
-            </div>
             <div className="app-version" title="Version de l'application">One Sky CRM v{__APP_VERSION__}</div>
           </div>
         </aside>

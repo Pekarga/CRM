@@ -104,7 +104,7 @@ export default function App() {
   return (
     <Ctx.Provider value={ctx}>
       <div className="app">
-        <aside className="side">
+        <header className="side">
           <button type="button" className="brand" onClick={() => setTab('overview')} title="Vue d'ensemble" aria-label="One Sky, Many Worlds : retour à la vue d'ensemble"><img src={logoUrl} alt="" className="logo-img" /><img src={iconUrl} alt="" className="logo-icon" /></button>
           <div className="cur-block">
             <span className="nav-title" id="cur-label">Devise d'affichage</span>
@@ -121,7 +121,7 @@ export default function App() {
             {NavItem(byKey('settings'))}
             <div className="app-version" title="Version de l'application">One Sky CRM v{__APP_VERSION__}</div>
           </div>
-        </aside>
+        </header>
         <main><Suspense fallback={<div className="empty">Chargement…</div>}><View /></Suspense></main>
         {toast && <div className="toast" role="status">{toast}</div>}
       </div>

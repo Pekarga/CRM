@@ -35,6 +35,8 @@ const GROUPS = [
   ['Exploitation', ['planning', 'crew', 'jets']],
   ['Pilotage', ['growth']]
 ];
+// Icon shown on a category button when the open module is in another category.
+const GROUP_ICONS = { Courtage: 'file', Annuaire: 'building', Exploitation: 'plane', Pilotage: 'chart' };
 const TAB_KEY = 'onesky-tab';
 
 export default function App() {
@@ -110,7 +112,6 @@ export default function App() {
   );
   const byKey = k => TABS.find(t => t[0] === k);
   const current = byKey(tab);
-  const pending = Object.values(badges).reduce((n, v) => n + (v || 0), 0);
 
   return (
     <Ctx.Provider value={ctx}>
@@ -119,24 +120,27 @@ export default function App() {
           <button type="button" className="brand" onClick={() => { setTab('overview'); setMenuOpen(false); }} title="Vue d'ensemble" aria-label="One Sky, Many Worlds : retour à la vue d'ensemble"><img src={iconUrl} alt="" className="logo-icon" /></button>
           <div className="top-main">
             <div className="top-title"><strong>One Sky CRM</strong><span>One Sky, Many Worlds</span></div>
-            <div className="mod-wrap" ref={menuRef}>
-              <button type="button" className="mod-burger" aria-label="Ouvrir le menu des modules" aria-expanded={menuOpen} aria-controls="mod-menu" onClick={() => setMenuOpen(o => !o)}><Icon name="menu" size={20} /></button>
-              <button type="button" className="mod-btn" aria-haspopup="menu" aria-expanded={menuOpen} aria-controls="mod-menu" title="Sélectionnez un module" onClick={() => setMenuOpen(o => !o)}>
-                <Icon name={current[3]} /><span className="mod-current">{current[1]}</span>
-                {pending && !menuOpen ? <span className="mod-dot" aria-label={`${pending} à traiter`}>{pending}</span> : null}
-                <Icon name="down" size={16} />
-              </button>
-              {menuOpen && (
-                <nav className="mod-menu" id="mod-menu" aria-label="Sélectionnez un module" onKeyDown={e => { if (e.key === 'Escape') { setMenuOpen(false); menuRef.current?.querySelector('.mod-btn')?.focus(); } }}>
-                  <div className="mod-head">Sélectionnez un module</div>
-                  <div className="mod-groups" role="menu">
-                    {GROUPS.map(([g, keys]) => (
-                      <div className="nav-group" key={g}><div className="nav-title">{g}</div>{keys.map(k => NavItem(byKey(k)))}</div>
-                    ))}
+            <nav className="mod-wrap" ref={menuRef} aria-label="Menu principal" onKeyDown={e => { if (e.key === 'Escape' && menuOpen) { const g = menuOpen; setMenuOpen(false); menuRef.current?.querySelector(`[data-group="${g}"]`)?.focus(); } }}>
+              {GROUPS.map(([g, keys]) => {
+                const open = menuOpen === g;
+                const here = keys.includes(tab) ? byKey(tab) : null;
+                const count = keys.reduce((n, k) => n + (badges[k] || 0), 0);
+                return (
+                  <div className="mod-cat" key={g}>
+                    <button type="button" className="mod-btn" data-group={g} aria-haspopup="menu" aria-expanded={open} aria-current={here ? 'true' : undefined} aria-controls={`mod-${g}`} onClick={() => setMenuOpen(open ? false : g)}>
+                      <Icon name={here ? here[3] : GROUP_ICONS[g]} /><span className="mod-current">{g}{here ? <span className="mod-sub"> · {here[1]}</span> : null}</span>
+                      {count && !open ? <span className="mod-dot" aria-label={`${count} à traiter`}>{count}</span> : null}
+                      <Icon name="down" size={16} />
+                    </button>
+                    {open && (
+                      <div className="mod-menu" id={`mod-${g}`} role="menu" aria-label={g}>
+                        {keys.map(k => NavItem(byKey(k)))}
+                      </div>
+                    )}
                   </div>
-                </nav>
-              )}
-            </div>
+                );
+              })}
+            </nav>
           </div>
           <div className="top-right">
             <div className="top-links">

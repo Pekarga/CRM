@@ -93,7 +93,7 @@ export function OperatorAircraftModal({ op, need = 0, onClose }) {
   return (
     <Modal title={`Appareils de ${op.name}`} kicker={[op.city, op.country].filter(Boolean).join(' · ')} onClose={onClose} className="wide xl">
       {fleet.length === 0 ? <p className="sub">Aucun appareil renseigné pour cet opérateur.{op.fleet ? ` Flotte annoncée : ${op.fleet}` : ''}</p>
-        : <div className="ac-grid">{fleet.map(a => <ModelCard key={a.id} a={a} need={need} onEdit={() => setForm(a)} />)}</div>}
+        : <div className={`ac-grid${fleet.length >= 3 ? " fill" : ""}`}>{fleet.map(a => <ModelCard key={a.id} a={a} need={need} onEdit={() => setForm(a)} />)}</div>}
       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
         <button className="btn ghost" onClick={() => setForm({ operatorId: op.id, count: 1 })}><Icon name="plus" size={16} />Ajouter un appareil</button>
         <span className="sub">Rayon d’action sans vent avec réserves réglementaires. 1 NM = 1,852 km.</span>

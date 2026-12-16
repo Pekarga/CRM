@@ -1,4 +1,4 @@
-import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './lib/api.js';
 import { convert, formatMoney, CURRENCIES, crewAlerts } from './lib/domain.js';
 import { Icon } from './components/Icon.jsx';
@@ -16,7 +16,6 @@ import Operators from './views/Operators.jsx';
 import Fbos from './views/Fbos.jsx';
 import { QUOTE_STATUS_OLD } from './components/Quote.jsx';
 import { DIRECTORY_VERSION, mergeDirectory } from './lib/directory.js';
-import logoUrl from './assets/logo.png';
 import iconUrl from './assets/icon.png';
 import Settings from './views/Settings.jsx';
 
@@ -40,6 +39,16 @@ const TAB_KEY = 'onesky-tab';
 
 export default function App() {
   const [data, setData] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+  // The module menu closes on a click outside it; opening it puts focus on the current module.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const out = e => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false); };
+    document.addEventListener('mousedown', out);
+    (menuRef.current?.querySelector('.mod-menu [aria-current=page]') || menuRef.current?.querySelector('.mod-menu .nav-item'))?.focus();
+    return () => document.removeEventListener('mousedown', out);
+  }, [menuOpen]);
   const [tab, setTab] = useState(() => { try { const t = localStorage.getItem(TAB_KEY); return TABS.some(x => x[0] === t) ? t : 'overview'; } catch { return 'overview'; } });
   useEffect(() => { try { localStorage.setItem(TAB_KEY, tab); } catch { /* ignore */ } document.querySelector('main')?.scrollTo(0, 0); }, [tab]);
   // Rows and cards that open a record are focusable: Enter or Space opens them like a click.
@@ -94,31 +103,51 @@ export default function App() {
     crew: crewAlerts(data.crew, data.flights).length
   };
   const NavItem = ([k, label, , icon]) => (
-    <button key={k} className="nav-item" aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)} title={label}>
+    <button key={k} type="button" role="menuitem" className="nav-item" aria-current={tab === k ? 'page' : undefined} onClick={() => { setTab(k); setMenuOpen(false); }}>
       <Icon name={icon} /><span className="nav-label">{label}</span>
       {badges[k] ? <span className="nav-badge" aria-label={`${badges[k]} à traiter`}>{badges[k]}</span> : null}
     </button>
   );
   const byKey = k => TABS.find(t => t[0] === k);
+  const current = byKey(tab);
+  const pending = Object.values(badges).reduce((n, v) => n + (v || 0), 0);
 
   return (
     <Ctx.Provider value={ctx}>
       <div className="app">
-        <header className="side">
-          <button type="button" className="brand" onClick={() => setTab('overview')} title="Vue d'ensemble" aria-label="One Sky, Many Worlds : retour à la vue d'ensemble"><img src={logoUrl} alt="" className="logo-img" /><img src={iconUrl} alt="" className="logo-icon" /></button>
-          <div className="cur-block">
-            <span className="nav-title" id="cur-label">Devise d'affichage</span>
-            <div className="seg" role="group" aria-labelledby="cur-label">
-              {Object.entries(CURRENCIES).map(([k, c]) => <button key={k} aria-pressed={ctx.cur === k} title={c.label} onClick={() => ctx.setSettings({ displayCurrency: k })}>{c.symbol}</button>)}
+        <header className="topbar">
+          <button type="button" className="brand" onClick={() => { setTab('overview'); setMenuOpen(false); }} title="Vue d'ensemble" aria-label="One Sky, Many Worlds : retour à la vue d'ensemble"><img src={iconUrl} alt="" className="logo-icon" /></button>
+          <div className="top-main">
+            <div className="top-title"><strong>One Sky CRM</strong><span>One Sky, Many Worlds</span></div>
+            <div className="mod-wrap" ref={menuRef}>
+              <button type="button" className="mod-burger" aria-label="Ouvrir le menu des modules" aria-expanded={menuOpen} aria-controls="mod-menu" onClick={() => setMenuOpen(o => !o)}><Icon name="menu" size={20} /></button>
+              <button type="button" className="mod-btn" aria-haspopup="menu" aria-expanded={menuOpen} aria-controls="mod-menu" title="Sélectionnez un module" onClick={() => setMenuOpen(o => !o)}>
+                <Icon name={current[3]} /><span className="mod-current">{current[1]}</span>
+                {pending && !menuOpen ? <span className="mod-dot" aria-label={`${pending} à traiter`}>{pending}</span> : null}
+                <Icon name="down" size={16} />
+              </button>
+              {menuOpen && (
+                <nav className="mod-menu" id="mod-menu" aria-label="Sélectionnez un module" onKeyDown={e => { if (e.key === 'Escape') { setMenuOpen(false); menuRef.current?.querySelector('.mod-btn')?.focus(); } }}>
+                  <div className="mod-head">Sélectionnez un module</div>
+                  <div className="mod-groups" role="menu">
+                    {GROUPS.map(([g, keys]) => (
+                      <div className="nav-group" key={g}><div className="nav-title">{g}</div>{keys.map(k => NavItem(byKey(k)))}</div>
+                    ))}
+                  </div>
+                </nav>
+              )}
             </div>
           </div>
-          <nav className="nav" aria-label="Menu principal">
-            {GROUPS.map(([g, keys]) => (
-              <div className="nav-group" key={g}><div className="nav-title">{g}</div>{keys.map(k => NavItem(byKey(k)))}</div>
-            ))}
-          </nav>
-          <div className="side-foot">
-            {NavItem(byKey('settings'))}
+          <div className="top-right">
+            <div className="top-links">
+              <div className="cur-block">
+                <span className="top-label" id="cur-label">Devise</span>
+                <div className="seg" role="group" aria-labelledby="cur-label">
+                  {Object.entries(CURRENCIES).map(([k, c]) => <button key={k} type="button" aria-pressed={ctx.cur === k} title={c.label} onClick={() => ctx.setSettings({ displayCurrency: k })}>{c.symbol}</button>)}
+                </div>
+              </div>
+              <button type="button" className="top-link" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => { setTab('settings'); setMenuOpen(false); }}><Icon name="settings" size={16} />Réglages</button>
+            </div>
             <div className="app-version" title="Version de l'application">One Sky CRM v{__APP_VERSION__}</div>
           </div>
         </header>

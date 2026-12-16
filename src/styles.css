@@ -241,17 +241,15 @@ input[type=checkbox]{accent-color:var(--s1)}
 .top-title strong{font-size:15px;font-weight:600;color:var(--ink);text-transform:uppercase;letter-spacing:.02em}
 .top-title span{font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.02em}
 .est-note{display:block;margin-top:6px;font-size:12.5px}
-.mod-wrap{position:relative;display:flex;align-items:center;gap:8px}
-.mod-burger{display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:8px;background:none;color:var(--mute);cursor:pointer}
-.mod-burger:hover,.mod-burger[aria-expanded=true]{background:var(--hover);color:var(--ink)}
+.mod-wrap{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mod-cat{position:relative}
 .mod-btn{display:flex;align-items:center;gap:10px;height:38px;padding:0 14px;border:0;border-radius:8px;background:var(--s1);color:#fff;font-weight:500;cursor:pointer;white-space:nowrap;transition:background-color var(--fast) var(--ease)}
-.mod-btn:hover,.mod-btn[aria-expanded=true]{background:var(--s2)}
+.mod-btn:hover,.mod-btn[aria-expanded=true],.mod-btn[aria-current=true]{background:var(--s2)}
+.mod-sub{font-weight:400;opacity:.9}
 .mod-btn svg{color:#fff}
-.mod-current{min-width:150px;text-align:left}
+.mod-current{text-align:left}
 .mod-dot{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#fff;color:var(--s1);font-family:var(--mono);font-size:11px;font-weight:600;display:grid;place-items:center}
-.mod-menu{position:absolute;top:calc(100% + 8px);left:0;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--s1);border-radius:0 0 var(--r-card) var(--r-card);box-shadow:0 16px 40px rgba(20,20,30,.14);padding:16px;min-width:min(860px,calc(100vw - 56px))}
-.mod-head{font-size:12px;font-weight:600;color:var(--s1);text-transform:uppercase;letter-spacing:.04em;padding:0 10px 12px}
-.mod-groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 16px}
+.mod-menu{position:absolute;top:calc(100% + 8px);left:0;min-width:240px;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--s1);border-radius:0 0 var(--r-card) var(--r-card);box-shadow:0 16px 40px rgba(20,20,30,.14);padding:8px;display:flex;flex-direction:column;gap:2px;z-index:30}
 .nav-group{display:flex;flex-direction:column;gap:2px}
 .nav-title{font-size:12px;font-weight:500;color:var(--faint);padding:0 10px 6px}
 .nav-item{display:flex;align-items:center;gap:10px;width:100%;height:38px;padding:0 10px;border:0;border-radius:8px;background:none;cursor:pointer;text-align:left;font-weight:500;color:var(--ink2);white-space:nowrap;transition:background-color var(--fast) var(--ease),color var(--fast) var(--ease)}
@@ -274,9 +272,9 @@ input[type=checkbox]{accent-color:var(--s1)}
   .topbar{padding:10px 16px;gap:12px}
   .brand{padding-right:12px}
   .top-title,.app-version,.top-label{display:none}
-  .mod-menu{position:fixed;top:72px;left:12px;right:12px;min-width:0}
+  .mod-btn{padding:0 10px;gap:6px}
+  .mod-sub{display:none}
   .mod-current{min-width:0}
-  .mod-groups{grid-template-columns:repeat(2,minmax(0,1fr))}
   main{padding:16px 20px 32px}
 }
 

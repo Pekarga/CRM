@@ -106,8 +106,12 @@ jobs:
             # Already published: add the installers that were missing (e.g. the .dmg built later).
             HAVE="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
             for f in *; do
-              if ! printf '%s\n' "$HAVE" | grep -qxF "$f"; then gh release upload "$TAG" "$f" --repo "$GITHUB_REPOSITORY"; fi
+              if ! printf '%s\n' "$HAVE" | grep -qxF "$f"; then gh release upload "$TAG" "$f" --clobber --repo "$GITHUB_REPOSITORY"; fi
             done
+            # A failed creation (GitHub error 500 on 0.42.0) can leave the page as a draft: publish it.
+            if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = "true" ]; then
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+            fi
             exit 0
           fi
           gh release create "$TAG" * \

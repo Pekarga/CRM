@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '../App.jsx';
-import { api, isDesktop, isWeb, canBackup } from '../lib/api.js';
+import { api, isDesktop, isWeb, canBackup, getLatestDirectory } from '../lib/api.js';
+import { PARTS, bundledDirectory, combineDirectories, describeReport, parseDirectory, updateDirectory } from '../lib/directory-update.js';
 import { XOF_PER_EUR, ACTIVITIES } from '../lib/domain.js';
 import { Head, ConfirmButton } from '../components/ui.jsx';
 import { buildSample } from '../lib/sample.js';
@@ -28,6 +29,7 @@ export default function Settings() {
           </div>
           <div className="acts"><button className="btn" onClick={async () => { await setSettings({ company }); notify('Société enregistrée.'); }}>Enregistrer</button></div>
         </section>
+        <DirectoryUpdate />
         <section className="panel"><h2>Devises</h2>
           <div className="form">
             <label>1 € en dollars US<input type="number" step="0.0001" value={usd} onChange={e => setUsd(e.target.value)} /></label>
@@ -69,6 +71,57 @@ export default function Settings() {
         {isWeb && <WebAccount notify={notify} />}
       </div>
     </>
+  );
+}
+
+// « Mise à jour de l'annuaire »: operators, fleets and FBO, one part at a time or all three.
+// Uses the directory published with the latest release when online, else the one in the app.
+function DirectoryUpdate() {
+  const { data, replaceAll, notify } = useApp();
+  const [busy, setBusy] = useState('');
+  const [results, setResults] = useState({});
+  const log = data.settings.directoryUpdates || {};
+  const counts = {
+    operators: `${data.operators.length.toLocaleString('fr-FR')} opérateurs`,
+    fleets: `${data.opAircraft.length.toLocaleString('fr-FR')} appareils`,
+    fbos: `${data.fbos.length.toLocaleString('fr-FR')} FBO`
+  };
+  const day = iso => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  const run = async parts => {
+    setBusy(parts.length > 1 ? 'all' : parts[0]);
+    try {
+      const online = parseDirectory(await getLatestDirectory());
+      const directory = combineDirectories(bundledDirectory(), online);
+      let d = data;
+      const out = {};
+      for (const part of parts) {
+        const r = updateDirectory(d, part, directory);
+        d = r.data;
+        out[part] = describeReport(part, r.report);
+      }
+      await replaceAll(d);
+      setResults(x => ({ ...x, ...out }));
+      notify(online ? 'Annuaire mis à jour depuis la dernière version publiée.' : "Hors ligne : annuaire mis à jour avec la version de l'application.");
+    } catch (e) { notify('Erreur : ' + (e.message || e)); }
+    finally { setBusy(''); }
+  };
+
+  return (
+    <section className="panel dir-update"><h2>Mise à jour de l'annuaire</h2>
+      <p className="sub">Ajoute les nouveaux opérateurs, appareils et FBO et complète les fiches. Vos modifications et vos propres fiches sont gardées.</p>
+      <ul className="dir-rows">{Object.entries(PARTS).map(([k, label]) => (
+        <li key={k}>
+          <div>
+            <strong>{label}</strong>
+            <span className="sub">{counts[k]}{log[k]?.at ? ` · mis à jour le ${day(log[k].at)}` : ''}</span>
+            {results[k] && <span className="sub dir-result">{results[k]}</span>}
+          </div>
+          <button className="btn ghost" disabled={!!busy} onClick={() => run([k])}>{busy === k ? 'Mise à jour…' : 'Mettre à jour'}</button>
+        </li>
+      ))}</ul>
+      <div className="acts"><button className="btn" disabled={!!busy} onClick={() => run(Object.keys(PARTS))}>{busy === 'all' ? 'Mise à jour…' : 'Tout mettre à jour'}</button></div>
+    </section>
   );
 }
 

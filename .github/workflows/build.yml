@@ -80,6 +80,12 @@ jobs:
         with:
           path: installers
           merge-multiple: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Directory of this version, read by « Mise à jour de l'annuaire » (Réglages) through
+      # releases/latest/download/directory.json.
+      - run: mkdir -p installers && node scripts/export-directory.mjs installers/directory.json
       - name: Publier la version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -95,7 +101,7 @@ jobs:
           # Web version (Hostinger) under a stable name too.
           if [ -f "OneSkyCRM-Web-$VERSION.zip" ]; then cp "OneSkyCRM-Web-$VERSION.zip" OneSkyCRM-Web.zip; fi
           ls -la
-          if [ -z "$(ls)" ]; then echo "Aucun fichier à publier."; exit 1; fi
+          if ! ls *.exe *.dmg 2>/dev/null | grep -q .; then echo "Aucun installateur à publier."; exit 1; fi
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # Already published: add the installers that were missing (e.g. the .dmg built later).
             HAVE="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"

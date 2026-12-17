@@ -218,6 +218,21 @@ if (!logged_in()) fail('Connexion requise.', 401);
 
 if ($action === 'all') reply(with_data(function ($d) { return $d; }, false));
 
+// « Mise à jour de l'annuaire » : the directory file published with the latest release, from this
+// one fixed address only (GitHub redirects it to its download host).
+if ($action === 'directory') {
+    session_write_close();
+    $ctx = stream_context_create(['http' => ['timeout' => 30, 'ignore_errors' => true, 'follow_location' => 1, 'max_redirects' => 5, 'header' => "User-Agent: OneSkyCRM\r\nAccept: application/json\r\n"]]);
+    $raw = @file_get_contents('https://github.com/Pekarga/CRM/releases/latest/download/directory.json', false, $ctx);
+    $code = 0;
+    foreach ($http_response_header ?? [] as $h) if (preg_match('#^HTTP/\S+\s+(\d{3})#', $h, $m)) $code = (int) $m[1];
+    if ($raw === false || $code === 0) fail('GitHub injoignable.', 502);
+    if ($code !== 200) fail('Annuaire en ligne : erreur ' . $code, 502);
+    if (strlen($raw) > 30000000 || json_decode($raw) === null) fail('Annuaire en ligne invalide.', 502);
+    echo $raw;
+    exit;
+}
+
 // « Jet autour de moi » : live positions from the public ADS-B networks, fetched here because
 // a browser page cannot call them directly (no CORS). Only these hosts, only their v2 API.
 const TRAFFIC_HOSTS = ['api.airplanes.live', 'opendata.adsb.fi', 'api.adsb.lol'];

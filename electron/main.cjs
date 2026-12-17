@@ -14,6 +14,7 @@ if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.jo
 
 const TRAFFIC_HOSTS = ['api.airplanes.live', 'opendata.adsb.fi', 'api.adsb.lol'];
 // Today's trajectory of one aircraft (readsb trace files on the same networks' map sites).
+const DIRECTORY_URL = 'https://github.com/Pekarga/CRM/releases/latest/download/directory.json';
 const TRACE_HOSTS = ['globe.adsb.lol', 'globe.airplanes.live', 'globe.adsb.fi'];
 // Map tiles (OpenStreetMap France, names in French): OpenStreetMap asks apps to identify themselves with their own User-Agent.
 const TILE_URLS = ['https://*.tile.openstreetmap.fr/*'];
@@ -72,6 +73,17 @@ app.whenReady().then(() => {
       // Trace files are stored gzipped; some servers send them without saying so.
       if (buf[0] === 0x1f && buf[1] === 0x8b) buf = zlib.gunzipSync(buf);
       return { status: 200, json: JSON.parse(buf.toString('utf8')) };
+    } catch { return { status: 0 }; }
+  });
+  // « Mise à jour de l'annuaire » : the directory file published with the latest release, from this
+  // one fixed address only (GitHub redirects it to its download host).
+  ipcMain.handle('net:directory', async () => {
+    try {
+      const res = await net.fetch(DIRECTORY_URL, { headers: { 'User-Agent': `OneSkyCRM/${app.getVersion()}`, Accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
+      if (!res.ok) return { status: res.status };
+      const text = await res.text();
+      if (text.length > 30000000) return { status: 413 };
+      return { status: 200, json: JSON.parse(text) };
     } catch { return { status: 0 }; }
   });
   ipcMain.handle('app:dataFolder', () => { shell.openPath(store.dir); return store.dir; });

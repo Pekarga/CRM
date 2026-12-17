@@ -138,3 +138,19 @@ export async function getTraffic(url) {
   if (!res.ok) throw fail(res.status);
   return res.json();
 }
+
+// « Mise à jour de l'annuaire » (Réglages): the directory published with the latest release
+// (directory.json on GitHub). The desktop app downloads it in the main process, the web version
+// through api.php. Resolves to the parsed JSON, or null when offline or not reachable.
+export async function getLatestDirectory() {
+  try {
+    if (window.aerodesk?.directory) {
+      const r = await window.aerodesk.directory();
+      return r?.status === 200 ? r.json : null;
+    }
+    if (!isWeb) return null;
+    const res = await fetch('api.php?action=directory', { credentials: 'same-origin', cache: 'no-store' });
+    if (res.status === 401) window.dispatchEvent(new Event('onesky-logout'));
+    return res.ok ? await res.json() : null;
+  } catch { return null; }
+}

@@ -181,7 +181,6 @@ export default function App() {
               </div>
               <button type="button" className="top-link" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => { setTab('settings'); setMenuOpen(false); }}><Icon name="settings" size={16} />Réglages</button>
             </div>
-            <div className="app-version" title="Version de l'application">One Sky CRM v{__APP_VERSION__}</div>
           </div>
         </header>
         <main><Suspense fallback={<div className="empty">Chargement…</div>}><View /></Suspense></main>

@@ -262,18 +262,17 @@ input[type=checkbox]{accent-color:var(--s1)}
 .nav-item[aria-current=page] svg{color:var(--s1)}
 .nav-label{flex:1}
 .nav-badge{min-width:20px;height:20px;padding:0 6px;border-radius:6px;background:var(--hover);color:var(--ink2);font-family:var(--mono);font-size:11px;font-weight:500;display:grid;place-items:center;font-variant-numeric:tabular-nums}
-.top-right{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:6px}
+.top-right{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:6px}
 .top-links{display:flex;align-items:center;gap:20px}
 .top-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
 .top-link{display:flex;align-items:center;gap:6px;border:0;background:none;padding:6px 4px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);cursor:pointer;border-radius:6px}
 .top-link:hover,.top-link[aria-current=page]{color:var(--s1)}
 .cur-block{display:flex;align-items:center;gap:8px}
 .cur-block .seg button{font-family:var(--mono);font-size:12px;padding:4px 10px}
-.app-version{font-size:11px;font-family:var(--mono);color:var(--mute);white-space:nowrap}
 @media (max-width:900px){
   .topbar{padding:10px 16px;gap:12px}
   .brand{padding-right:12px}
-  .top-title,.app-version,.top-label{display:none}
+  .top-title,.top-label{display:none}
   .mod-btn{padding:0 10px;gap:6px}
   .mod-sub{display:none}
   .mod-current{min-width:0}

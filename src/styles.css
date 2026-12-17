@@ -2,7 +2,9 @@
 :root{color-scheme:light;
   --bg:#ffffff;--panel:#ffffff;--sunk:#f6f6f7;--hover:#f4f4f5;
   --line:rgba(24,24,27,.09);--line2:rgba(24,24,27,.16);--field:#d9d9de;
-  --ink:#18181b;--ink2:#3f3f46;--mute:#6b6b73;--faint:#a1a1aa;
+  --ink:#18181b;--ink2:#3f3f46;--mute:#6b6b73;
+  /* --faint is 2.6:1 on white: lines, dots and disabled states only, never text */
+  --faint:#a1a1aa;
   --s1:#d0112b;--s2:#a50d22;--soft:#fdeef0;--s0:#d4d4d8;--s3:#71717a;--s4:#a1a1aa;
   --pill:var(--s1);--pillink:#ffffff;--bad:#b4232c;--warn:#a15c07;--ok:#1a7f37;
   --r-ctl:10px;
@@ -126,7 +128,7 @@ tr.click:focus-visible{outline:none}tr.click:focus-visible td:first-child{box-sh
 /* Deal sheet */
 .big{font-size:36px;line-height:1.1;font-weight:600;margin:4px 0 20px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .big .alt{font-size:14px;font-weight:400;color:var(--mute);margin-left:12px;letter-spacing:0}
-.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;font-size:12px;margin-bottom:16px;color:var(--faint)}
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;font-size:12px;margin-bottom:16px;color:var(--mute)}
 .steps div{border-top:2px solid var(--hover);padding-top:8px}
 .steps div.on{border-color:var(--s1);color:var(--ink)}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;background:var(--sunk);border-radius:var(--r-card);padding:12px 16px;font-size:12px;color:var(--mute)}
@@ -251,7 +253,7 @@ input[type=checkbox]{accent-color:var(--s1)}
 .mod-dot{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#fff;color:var(--s1);font-family:var(--mono);font-size:11px;font-weight:600;display:grid;place-items:center}
 .mod-menu{position:absolute;top:calc(100% + 8px);left:0;min-width:240px;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--s1);border-radius:0 0 var(--r-card) var(--r-card);box-shadow:0 16px 40px rgba(20,20,30,.14);padding:8px;display:flex;flex-direction:column;gap:2px;z-index:30}
 .nav-group{display:flex;flex-direction:column;gap:2px}
-.nav-title{font-size:12px;font-weight:500;color:var(--faint);padding:0 10px 6px}
+.nav-title{font-size:12px;font-weight:500;color:var(--mute);padding:0 10px 6px}
 .nav-item{display:flex;align-items:center;gap:10px;width:100%;height:38px;padding:0 10px;border:0;border-radius:8px;background:none;cursor:pointer;text-align:left;font-weight:500;color:var(--ink2);white-space:nowrap;transition:background-color var(--fast) var(--ease),color var(--fast) var(--ease)}
 .nav-item svg{flex:none;color:var(--mute)}
 .nav-item:hover,.nav-item:focus-visible{background:var(--soft);color:var(--s1)}
@@ -267,7 +269,7 @@ input[type=checkbox]{accent-color:var(--s1)}
 .top-link:hover,.top-link[aria-current=page]{color:var(--s1)}
 .cur-block{display:flex;align-items:center;gap:8px}
 .cur-block .seg button{font-family:var(--mono);font-size:12px;padding:4px 10px}
-.app-version{font-size:11px;font-family:var(--mono);color:var(--faint);white-space:nowrap}
+.app-version{font-size:11px;font-family:var(--mono);color:var(--mute);white-space:nowrap}
 @media (max-width:900px){
   .topbar{padding:10px 16px;gap:12px}
   .brand{padding-right:12px}
@@ -285,6 +287,9 @@ input[type=checkbox]{accent-color:var(--s1)}
 .nowrap{white-space:nowrap}
 .clamp3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* « Augmenter le contraste » (macOS) / contraste élevé (Windows): firmer lines and secondary text */
+@media (prefers-contrast:more){:root{--line:rgba(24,24,27,.28);--line2:rgba(24,24,27,.5);--field:#71717a;--mute:#3f3f46;--faint:#71717a}.btn.ghost{box-shadow:inset 0 0 0 1px var(--ink2)}}
+@media (forced-colors:active){.mod-btn,.btn,.seg button[aria-pressed=true],.nav-item[aria-current=page]{border:1px solid ButtonText}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}.board .card:hover{transform:none}}
 .modal:focus{outline:none}
 .key{display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--s0);margin:0 4px 0 12px}.key.on{background:var(--s1);margin-left:0}

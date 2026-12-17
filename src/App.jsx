@@ -38,6 +38,33 @@ const GROUPS = [
 // Icon shown on a category button when the open module is in another category.
 const GROUP_ICONS = { Courtage: 'file', Annuaire: 'building', Exploitation: 'plane', Pilotage: 'chart' };
 const TAB_KEY = 'onesky-tab';
+const GROUP_NAMES = GROUPS.map(g => g[0]);
+
+// Keyboard in the module menus, as in a native menu: ↑ ↓ move, Début/Fin jump, ← → open the
+// neighbouring category, Échap closes and returns to its button. ↓ on a closed button opens it.
+function menuKeys(e, open, setOpen, root) {
+  if (!root) return;
+  const focusBtn = g => root.querySelector(`[data-group="${g}"]`)?.focus();
+  if (!open) {
+    const g = e.target instanceof HTMLElement ? e.target.dataset.group : null;
+    if (g && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); setOpen(g); }
+    return;
+  }
+  const items = [...root.querySelectorAll('.mod-menu .nav-item')];
+  const i = items.indexOf(document.activeElement);
+  const to = n => { e.preventDefault(); items[(n + items.length) % items.length]?.focus(); };
+  if (e.key === 'Escape') { e.preventDefault(); setOpen(false); focusBtn(open); }
+  else if (e.key === 'ArrowDown') to(i + 1);
+  else if (e.key === 'ArrowUp') to(i < 0 ? items.length - 1 : i - 1);
+  else if (e.key === 'Home') to(0);
+  else if (e.key === 'End') to(items.length - 1);
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    e.preventDefault();
+    const n = GROUP_NAMES.indexOf(open) + (e.key === 'ArrowRight' ? 1 : -1);
+    setOpen(GROUP_NAMES[(n + GROUP_NAMES.length) % GROUP_NAMES.length]);
+  }
+  else if (e.key === 'Tab') setOpen(false);
+}
 
 export default function App() {
   const [data, setData] = useState(null);
@@ -53,6 +80,8 @@ export default function App() {
   }, [menuOpen]);
   const [tab, setTab] = useState(() => { try { const t = localStorage.getItem(TAB_KEY); return TABS.some(x => x[0] === t) ? t : 'overview'; } catch { return 'overview'; } });
   useEffect(() => { try { localStorage.setItem(TAB_KEY, tab); } catch { /* ignore */ } document.querySelector('main')?.scrollTo(0, 0); }, [tab]);
+  // Commands from the native menu bar (Réglages… ⌘, and the modules ⌘1 to ⌘9).
+  useEffect(() => window.aerodesk?.onNavigate?.(t => { if (TABS.some(x => x[0] === t)) { setTab(t); setMenuOpen(false); } }), []);
   // Rows and cards that open a record are focusable: Enter or Space opens them like a click.
   useEffect(() => {
     const k = e => { const el = e.target; if ((e.key === 'Enter' || e.key === ' ') && el instanceof HTMLElement && el.matches('.click, .card')) { e.preventDefault(); el.click(); } };
@@ -120,7 +149,7 @@ export default function App() {
           <button type="button" className="brand" onClick={() => { setTab('overview'); setMenuOpen(false); }} title="Vue d'ensemble" aria-label="One Sky, Many Worlds : retour à la vue d'ensemble"><img src={iconUrl} alt="" className="logo-icon" /></button>
           <div className="top-main">
             <div className="top-title"><strong>One Sky CRM</strong><span>One Sky, Many Worlds</span></div>
-            <nav className="mod-wrap" ref={menuRef} aria-label="Menu principal" onKeyDown={e => { if (e.key === 'Escape' && menuOpen) { const g = menuOpen; setMenuOpen(false); menuRef.current?.querySelector(`[data-group="${g}"]`)?.focus(); } }}>
+            <nav className="mod-wrap" ref={menuRef} aria-label="Menu principal" onKeyDown={e => menuKeys(e, menuOpen, setMenuOpen, menuRef.current)}>
               {GROUPS.map(([g, keys]) => {
                 const open = menuOpen === g;
                 const here = keys.includes(tab) ? byKey(tab) : null;

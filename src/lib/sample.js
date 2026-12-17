@@ -20,8 +20,15 @@ export function buildSample(settings, operators = []) {
     ['Sahel Mining Group', 'Société', 'Dakar', 'Aminata Sow', 'Directrice administrative', -15],
     ['Riviera Events', 'Société', 'Nice', 'Léa Rossi', 'Event manager', -180]
   ];
-  const clients = clientRows.map(r => stamp({ name: r[0], type: r[1], city: r[2], contactName: r[3], contactRole: r[4], phone: '+33 1 55 50 12 34', email: '', notes: '', createdAt: new Date(Date.parse(t) + r[5] * 864e5).toISOString() }));
+  const clients = clientRows.map(r => stamp({ name: r[0], type: r[1], city: r[2], contactName: r[3], contactRole: r[4], phone: '+33 1 55 50 12 34', email: r[3].toLowerCase().normalize('NFD').replace(/[^a-z ]/g, '').replace(' ', '.') + '@exemple.com', notes: '', createdAt: new Date(Date.parse(t) + r[5] * 864e5).toISOString() }));
   const C = name => clients.find(c => c.name === name).id;
+  // A few quick-log entries so the overview's activity log has something to show.
+  const at = (n, h) => new Date(Date.parse(d(n) + 'T00:00:00Z') + h * 36e5).toISOString();
+  const logFor = (name, entries) => { const c = clients.find(x => x.name === name); c.activity = entries.map(([type, n, h, text]) => ({ id: id(), type, date: at(n, h), text })); };
+  logFor('Nordfjord Capital', [['call', 0, 10.25, 'Paris – New York : devis rediscuté, attend la validation du CFO.'], ['email', -1, 15, 'Devis révisé envoyé pour une tournée européenne multi-étapes.'], ['note', -20, 9, "Préfère l'équipage habituel du Global 6000."]]);
+  logFor('Groupe Valmont', [['meeting', -2, 11, 'Point contrat cadre Paris – Genève.'], ['call', -6, 16, 'Confirme le vol pour Farnborough.']]);
+  clients.find(x => x.name === 'Nordfjord Capital').notes = 'Catering : cuisine norvégienne, vins fins. Discrétion demandée.';
+  logFor('Helvetia Partners', [['email', -1, 9.5, 'Demande de comparatif Global 6000 / Falcon 7X.']]);
 
   const aircraft = [
     ['F-HVLM', 'Cessna Citation XLS+', 9, 2016, 'Exploité'],
@@ -72,7 +79,7 @@ export function buildSample(settings, operators = []) {
     ['sale', 1, 'Falcon 2000LX F-HFAL', 'Helvetia Partners', 9800000, 'USD', 59, 'Offre à 9,4 M$ reçue.'],
     ['sale', 2, 'PC-12 NGX F-HPCN', 'Famille Benali', 4650000, 'EUR', 27, 'Inspection pré-achat à Bâle.'],
     ['sale', 3, 'Phenom 100EV', 'Atelier Mercier', 3100000, 'EUR', 11, 'Commission 2 %.']
-  ].map(r => stamp({ activity: r[0], stage: r[1], title: r[2], clientId: C(r[3]), amount: r[4], currency: r[5], closeDate: d(r[6]), note: r[7], lost: false }));
+  ].map((r, i) => stamp({ activity: r[0], stage: r[1], title: r[2], clientId: C(r[3]), amount: r[4], currency: r[5], closeDate: d(r[6]), note: r[7], lost: false, createdAt: d(-(1 + (i * 7) % 40)) + 'T09:00:00.000Z' }));
 
   const year = t.slice(0, 4);
   let qn = 0, fn = 0;

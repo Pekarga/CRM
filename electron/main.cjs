@@ -1,8 +1,9 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, net, session } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, net, session, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const zlib = require('zlib');
 const { Store } = require('./store.cjs');
+const { menuTemplate } = require('./menu.cjs');
 
 // French date pickers and number formats whatever the system language.
 app.commandLine.appendSwitch('lang', 'fr-FR');
@@ -28,6 +29,8 @@ function createWindow() {
     minHeight: 640,
     title: 'One Sky CRM',
     backgroundColor: '#ffffff',
+    // Windows: the menu stays out of the way and appears with Alt; its shortcuts work either way.
+    autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -35,7 +38,6 @@ function createWindow() {
       sandbox: true
     }
   });
-  win.setMenuBarVisibility(false);
   if (process.env.VITE_DEV_SERVER_URL) win.loadURL(process.env.VITE_DEV_SERVER_URL);
   else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   // Links open in the normal browser, never inside the app.
@@ -74,7 +76,7 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('app:dataFolder', () => { shell.openPath(store.dir); return store.dir; });
 
-  ipcMain.handle('db:export', async () => {
+  const exportData = async () => {
     const { canceled, filePath } = await dialog.showSaveDialog(win, {
       title: 'Exporter une sauvegarde',
       defaultPath: `onesky-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`,
@@ -83,7 +85,18 @@ app.whenReady().then(() => {
     if (canceled || !filePath) return null;
     fs.writeFileSync(filePath, JSON.stringify(store.all(), null, 2));
     return filePath;
-  });
+  };
+  ipcMain.handle('db:export', exportData);
+
+  app.setAboutPanelOptions({ applicationName: 'One Sky CRM', applicationVersion: app.getVersion(), credits: 'One Sky, Many Worlds' });
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate({
+    appName: 'One Sky CRM',
+    isMac: process.platform === 'darwin',
+    isDev: !app.isPackaged,
+    navigate: tab => { if (!win || win.isDestroyed()) return; win.show(); win.webContents.send('menu:navigate', tab); },
+    exportData: () => { exportData().catch(() => {}); },
+    openSite: () => shell.openExternal('https://oneskyworld.com')
+  })));
 
   ipcMain.handle('db:import', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {

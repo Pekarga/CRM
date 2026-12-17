@@ -12,5 +12,7 @@ contextBridge.exposeInMainWorld('aerodesk', {
   openDataFolder: () => ipcRenderer.invoke('app:dataFolder'),
   openExternal: url => ipcRenderer.invoke('app:openExternal', url),
   savePdf: (html, fileName, opts) => ipcRenderer.invoke('pdf:save', html, fileName, opts),
-  traffic: url => ipcRenderer.invoke('net:traffic', url)
+  traffic: url => ipcRenderer.invoke('net:traffic', url),
+  // Menu bar commands (Réglages…, modules ⌘1 to ⌘9). Returns a function that stops listening.
+  onNavigate: cb => { const h = (_e, tab) => cb(String(tab)); ipcRenderer.on('menu:navigate', h); return () => ipcRenderer.removeListener('menu:navigate', h); }
 });

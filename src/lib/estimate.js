@@ -79,6 +79,96 @@ export function flightHours(legs, type) {
   return Math.round(h * 10) / 10;
 }
 
+// Block hours of each leg (distance / cruise speed + taxi, climb and descent), not rounded.
+export function legHours(legs, type) {
+  const kmh = cruiseKts(type) * NM_TO_KM;
+  return (legs || []).map(([a, b]) => distanceKm(a, b) / kmh + LEG_OVERHEAD_H);
+}
+const r1 = h => Math.round(h * 10) / 10;
+
+// Pricing rules, on the model of the FL3XX pricing engine (ABDEL 2026-12-18: « appuie-toi sur les méthodes de
+// fl3xx.com/product/sales pour les cotations automatiques du devis »; FL3XX knowledge base « Aircraft pricing »,
+// « Pricing engine », « 5 different demurrage calculations »):
+//   - minimum block time per passenger leg and per positioning leg: a shorter leg is billed at the minimum,
+//   - minimum block time per day (demurrage), averaged over the calendar days of the trip,
+//   - minimum price per booking,
+//   - surcharge on peak dates (seasonal pricing),
+//   - account commission applied automatically,
+//   - feasibility checks before sending (range of the aircraft, seats).
+// Every value is the broker's to change in Réglages → « Règles de cotation ».
+export const PRICING_SOURCE = { label: 'Méthodes du moteur de prix FL3XX (minimums par étape et par jour, minimum par réservation, saisons, commission)', url: 'https://www.fl3xx.com/kb/aircraft-pricing' };
+export const PRICING_DEFAULTS = {
+  minPaxLegH: 1,      // FL3XX example: « 1 h pax-leg minimum »
+  minPosLegH: 0,      // FL3XX example: no positioning minimum
+  dailyMinH: 2,       // « minimum facturable habituel de 2 à 3 h par jour », low end
+  minBooking: 0,      // EUR, 0 = none
+  peakPct: 0,         // % on the aircraft line for flights in a peak period, 0 = none
+  peakPeriods: '07-01/08-31, 12-20/01-03',
+  commissionPct: 0,   // % of the total, written in the quote's commission when it is empty
+  crewNights: true    // crew overnight costs on the published-rate estimate
+};
+export function pricingRules(settings) {
+  const p = { ...PRICING_DEFAULTS, ...(settings?.pricing || {}) };
+  for (const k of ['minPaxLegH', 'minPosLegH', 'dailyMinH', 'minBooking', 'peakPct', 'commissionPct']) p[k] = Math.max(0, Number(p[k]) || 0);
+  return p;
+}
+
+// Peak periods « MM-JJ/MM-JJ » separated by commas; a period may run over the new year (12-20/01-03).
+export function parsePeriods(text) {
+  return String(text || '').split(/[,;\n]+/).map(x => x.trim().match(/^(\d{2})-(\d{2})\s*\/\s*(\d{2})-(\d{2})$/)).filter(Boolean)
+    .map(m => [`${m[1]}-${m[2]}`, `${m[3]}-${m[4]}`]);
+}
+export const inPeak = (date, periods) => {
+  const md = String(date || '').slice(5, 10);
+  if (!/^\d{2}-\d{2}$/.test(md)) return false;
+  return periods.some(([a, b]) => a <= b ? md >= a && md <= b : md >= a || md <= b);
+};
+
+// Calendar days of a trip from its leg dates (first to last, inclusive); 1 when no date is known.
+export function tripDays(dates) {
+  const ds = (dates || []).filter(d => /^\d{4}-\d{2}-\d{2}/.test(String(d))).map(d => Date.parse(String(d).slice(0, 10) + 'T00:00:00Z')).sort((a, b) => a - b);
+  if (!ds.length) return { days: 1, nights: 0, known: false };
+  const nights = Math.round((ds[ds.length - 1] - ds[0]) / 86400000);
+  return { days: nights + 1, nights, known: true };
+}
+
+// Crew overnight costs per night and per aircraft (USD), Paramount Business Jets FAQ (December 2026):
+// [within the US, Canada, Caribbean / Central and South America, other international]. Light and midsize jets
+// have no « other international » figure: the Caribbean / Latin America one is used. Within Europe with a
+// European operator, the crew overnight is included in the hourly rate (same page).
+export const CREW_NIGHTS = {
+  source: { label: 'Paramount Business Jets, frais de nuitée d’équipage par nuit', url: 'https://paramountbusinessjets.com/faq/what-are-crew-overnight-costs' },
+  currency: 'USD',
+  light: [500, 600, 750, 750], midsize: [750, 900, 1125, 1125], large: [1200, 1440, 1800, 2500], ulr: [1500, 1800, 2250, 2500]
+};
+const CREW_CLASS = { 'Turbopropulseur': 'light', 'Jet très léger': 'light', 'Jet léger': 'light', 'Jet léger supérieur': 'light',
+  'Jet moyen': 'midsize', 'Jet moyen supérieur': 'midsize', 'Gros porteur': 'large', 'Long-courrier': 'ulr' };
+const LATAM = new Set(['MX', 'GT', 'BZ', 'HN', 'SV', 'NI', 'CR', 'PA', 'CU', 'JM', 'HT', 'DO', 'PR', 'BS', 'BB', 'TT', 'AG', 'LC', 'VC', 'GD', 'KN', 'DM', 'AW', 'CW', 'SX', 'VG', 'VI', 'KY', 'TC',
+  'CO', 'VE', 'EC', 'PE', 'BO', 'CL', 'AR', 'UY', 'PY', 'BR', 'GY', 'SR', 'GF', 'GP', 'MQ', 'BL', 'MF']);
+
+export function crewNights(data, legs, type, nights, currency = 'EUR') {
+  if (!(nights > 0) || !legs?.length) return null;
+  const cls = CREW_CLASS[type?.category] || 'midsize';
+  const countries = legs.flatMap(([a, b]) => [a.country, b.country]).filter(Boolean);
+  if (countries.length && countries.every(c => TSBA_EUROPE.has(c))) return { nights, perNight: 0, total: 0, region: 'Europe', included: true };
+  const away = countries.filter(c => c !== 'US');
+  const col = !away.length ? 0 : away.every(c => c === 'CA') ? 1 : away.every(c => c === 'CA' || LATAM.has(c)) ? 2 : 3;
+  const perNight = Math.round(convert(CREW_NIGHTS[cls][col], CREW_NIGHTS.currency, currency, data.settings?.rates));
+  return { nights, perNight, total: perNight * nights, region: ['États-Unis', 'Canada', 'Caraïbes / Amérique latine', 'international'][col] };
+}
+
+// Feasibility checks before sending (FL3XX: « built-in feasibility checks flag problems before a quote is sent »).
+export function feasibility(legs, type, pax = 0) {
+  const out = [];
+  if (!type) return out;
+  if (type.rangeNm) for (const [a, b] of legs || []) {
+    const nm = distanceKm(a, b) / NM_TO_KM;
+    if (nm > type.rangeNm) out.push(`${icaoOf(a)}→${icaoOf(b)} ${Math.round(nm).toLocaleString('fr-FR')} NM dépasse l’autonomie du ${type.label} (${type.rangeNm.toLocaleString('fr-FR')} NM) : escale technique à prévoir`);
+  }
+  if (Number(pax) > 0 && Number(type.seats) > 0 && Number(pax) > Number(type.seats)) out.push(`${pax} passagers pour ${type.seats} sièges sur un ${type.label}`);
+  return out;
+}
+
 const median = xs => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 // Every price the broker recorded, as an hourly rate in EUR with what it is about.
@@ -144,8 +234,11 @@ export function airportFees(data, legs, type, pax = 0, currency = 'EUR') {
   });
   const rates = data.settings?.rates;
   const bandFee = (f, w) => { const band = f.feeGrid.bands.find(([max]) => w < max); return band ? convert(band[1], f.feeGrid.currency || 'EUR', currency, rates) : null; };
-  const refHits = t ? grids.map(f => ({ f, fee: bandFee(f, t) })).filter(x => x.fee != null) : [];
-  const reference = refHits.length ? refHits.reduce((s, x) => s + x.fee, 0) / refHits.length : null;
+  const refHits = t ? grids.map(f => ({ f, fee: bandFee(f, t), country: findAirport(fboIcao(f))?.country || '' })).filter(x => x.fee != null) : [];
+  const avg = xs => xs.length ? xs.reduce((s, x) => s + x.fee, 0) / xs.length : null;
+  const reference = avg(refHits);
+  // FL3XX lookup order: the airport, then its country, then the world.
+  const countryRef = c => { const hits = refHits.filter(x => x.country && x.country === c); return hits.length ? { fee: avg(hits), from: hits } : null; };
   const detail = [], missing = [];
   let total = 0, paxTotal = 0;
   for (const ap of visits) {
@@ -154,6 +247,8 @@ export function airportFees(data, legs, type, pax = 0, currency = 'EUR') {
     const fee = f && t ? bandFee(f, t) : null;
     if (fee != null) { total += fee; detail.push({ airport: code, fbo: f.name, amount: Math.round(fee) }); continue; }
     if (code && !missing.includes(code)) missing.push(code);
+    const cr = countryRef(ap.country);
+    if (cr) { total += cr.fee; detail.push({ airport: code, amount: Math.round(cr.fee), ref: true, country: true, from: cr.from.map(x => x.f.airportName || x.f.city || x.f.name) }); continue; }
     if (reference != null) { total += reference; detail.push({ airport: code, amount: Math.round(reference), ref: true }); }
   }
   for (const [a, b] of legs) for (const ap of [a, b]) {
@@ -218,25 +313,53 @@ export function tripExtras(data, legs, type, pax = 0, currency = 'EUR') {
 
 // Estimate for a target { opAircraftId, operatorId, typeKey } over the given legs, in `currency`.
 // Returns null when the trip is unknown; { hours, basis } without total when no price is known at all.
-export function estimateFlight(data, target, legs, currency = 'EUR', { pax = 0, base = null, baseFrom = '' } = {}) {
+// `dates` are the leg dates (YYYY-MM-DD), for the daily minimum, crew nights and peak periods.
+export function estimateFlight(data, target, legs, currency = 'EUR', { pax = 0, base = null, baseFrom = '', dates = [] } = {}) {
   const e = estimateTrip(data, target, legs, currency, { pax });
   if (!e?.perHour) return e;
+  const rules = pricingRules(data.settings);
+  const rates = data.settings?.rates;
   const type = TYPE_BY_KEY[target.typeKey] || null;
-  const p = positioning(legs, base, type, e.perHour);
-  return { ...e, positioning: p && baseFrom ? { ...p, baseFrom } : p };
+  const p0 = positioning(legs, base, type, e.perHour, rules.minPosLegH);
+  const p = p0 && baseFrom ? { ...p0, baseFrom } : p0;
+  // Minimum block time per passenger leg.
+  const per = legHours(legs, type);
+  const shortLegs = per.filter(h => h < rules.minPaxLegH).length;
+  const legBilled = per.reduce((t, h) => t + Math.max(h, rules.minPaxLegH), 0);
+  // Minimum per day, averaged over the calendar days of the trip (positioning hours count).
+  const { days, nights, known } = tripDays(dates);
+  const flown = legBilled + (p?.hours || 0);
+  const dailyShort = Math.max(0, days * rules.dailyMinH - flown);
+  const billedHours = r1(Math.max(e.hours, legBilled + dailyShort));
+  let total = Math.round(e.perHour * billedHours);
+  // Peak periods.
+  const peakDates = rules.peakPct > 0 ? dates.filter(d => inPeak(d, parsePeriods(rules.peakPeriods))) : [];
+  const peak = peakDates.length ? { pct: rules.peakPct, amount: Math.round(total * rules.peakPct / 100), dates: [...new Set(peakDates)] } : null;
+  if (peak) total += peak.amount;
+  const crew = e.allIn === false && rules.crewNights ? crewNights(data, legs, type, nights, currency) : null;
+  const out = { ...e, total, billedHours, positioning: p, crew,
+    minimums: { paxLeg: rules.minPaxLegH, shortLegs, daily: rules.dailyMinH, days, datesKnown: known, dailyShort: r1(dailyShort), extraHours: r1(billedHours - e.hours) },
+    peak, checks: feasibility(legs, type, pax) };
+  // Minimum price per booking: the aircraft line takes up the difference.
+  const floor = Math.round(convert(rules.minBooking, 'EUR', currency, rates));
+  const sum = estimateTotal(out);
+  if (floor > sum) { out.total += floor - sum; out.floor = { minBooking: floor, amount: floor - sum }; }
+  if (rules.commissionPct > 0) out.commission = Math.round(estimateTotal(out) * rules.commissionPct / 100);
+  out.rules = { pct: rules.commissionPct };
+  return out;
 }
 
 // Positioning (ABDEL 2026-12-14: « ajoute le positionnement et calculer automatiquement »): the empty
 // flights from the aircraft's base to the first departure and from the last arrival back to the base,
 // priced at the same hourly rate as the trip. Null when the base is unknown.
-export function positioning(legs, base, type, perHour) {
+export function positioning(legs, base, type, perHour, minLegH = 0) {
   if (!base || !legs?.length || !perHour) return null;
   const dep = legs[0][0], arr = legs[legs.length - 1][1];
   const same = (a, b) => icaoOf(a) && icaoOf(a) === icaoOf(b);
   const ferry = [];
   if (!same(base, dep)) ferry.push([base, dep]);
   if (!same(arr, base)) ferry.push([arr, base]);
-  const hours = ferry.length ? flightHours(ferry, type) : 0;
+  const hours = ferry.length ? r1(legHours(ferry, type).reduce((t, h) => t + Math.max(h, minLegH), 0)) : 0;
   return {
     base: icaoOf(base), baseLabel: base.city || base.name || icaoOf(base),
     legs: ferry.map(([a, b]) => ({ from: icaoOf(a), to: icaoOf(b), km: Math.round(distanceKm(a, b)) })),
@@ -284,6 +407,8 @@ export function estimatedLines(total) {
 // Quote lines of an estimate. An all-inclusive price is split with the usual shares; a published hourly rate
 // (fees not included) fills the aircraft line, then the airport fees found in the FBO fee grids.
 export const POSITIONING_LABEL = 'Positionnement (vols à vide base ↔ départ / arrivée)';
+export const CREW_LABEL = 'Frais d’équipage (nuitées hors base)';
+const crewLine = e => e?.crew?.total ? [{ label: CREW_LABEL, amount: e.crew.total }] : [];
 // Always shown, so the broker sees it even when it is nil or the base is unknown (ABDEL 2026-12-15).
 const positioningLine = e => [{ label: POSITIONING_LABEL, amount: e?.positioning?.amount || '' }];
 
@@ -296,14 +421,15 @@ export function linesFromEstimate(e) {
     ...positioningLine(e),
     { label: fees, amount: e.fees?.total || '' },
     { label: taxes, amount: paxTaxTotal(e) || '' },
-    { label: catering, amount: e.catering?.total || '' }
+    { label: catering, amount: e.catering?.total || '' },
+    ...crewLine(e)
   ];
 }
 
 // Per-passenger airport fees from the FBO grids plus the solidarity tax.
 const paxTaxTotal = e => (e?.fees?.pax || 0) + (e?.taxes?.total || 0);
 
-export const estimateTotal = e => (e?.total || 0) + (e?.positioning?.amount || 0) + (e?.allIn === false ? (e.fees?.total || 0) + paxTaxTotal(e) + (e.catering?.total || 0) : 0);
+export const estimateTotal = e => (e?.total || 0) + (e?.positioning?.amount || 0) + (e?.allIn === false ? (e.fees?.total || 0) + paxTaxTotal(e) + (e.catering?.total || 0) + (e.crew?.total || 0) : 0);
 
 // Lines of a quote whose fee, tax and catering amounts are still empty (or 0) get the estimate's,
 // the amounts already typed are kept.
@@ -322,7 +448,33 @@ export function fillEmptyLines(lines, e) {
 // One sentence explaining an estimate, shown under the quote lines.
 export function estimateNote(e, money) {
   if (!e) return '';
-  return estimateTripNote(e, money) + positioningNote(e, money);
+  return estimateTripNote(e, money) + rulesNote(e, money) + positioningNote(e, money) + crewNote(e, money) + checksNote(e);
+}
+
+// Billing rules applied (FL3XX method): minimums per leg and per day, peak period, minimum per booking, commission.
+function rulesNote(e, money) {
+  if (!e.total || !e.minimums) return '';
+  const m = e.minimums, parts = [];
+  if (m.extraHours > 0) {
+    const why = [m.shortLegs && `${m.shortLegs} étape${m.shortLegs > 1 ? 's' : ''} sous le minimum de ${m.paxLeg.toLocaleString('fr-FR')} h`,
+      m.dailyShort > 0 && `minimum de ${m.daily.toLocaleString('fr-FR')} h par jour sur ${m.days} jour${m.days > 1 ? 's' : ''}${m.datesKnown ? '' : ' (dates non précisées)'}`].filter(Boolean).join(' et ');
+    parts.push(`facturé ${e.billedHours.toLocaleString('fr-FR')} h au lieu de ${e.hours.toLocaleString('fr-FR')} h (${why})`);
+  }
+  if (e.peak) parts.push(`haute saison +${e.peak.pct} % (${money(e.peak.amount)})`);
+  if (e.floor) parts.push(`minimum par réservation ${money(e.floor.minBooking)} (+${money(e.floor.amount)} sur la ligne appareil)`);
+  if (e.commission) parts.push(`commission ${e.rules?.pct} % : ${money(e.commission)}`);
+  return parts.length ? ` Règles de cotation : ${parts.join(' ; ')}.` : '';
+}
+
+function crewNote(e, money) {
+  const c = e.crew;
+  if (!c) return '';
+  if (c.included) return ` Équipage : ${c.nights} nuit${c.nights > 1 ? 's' : ''} hors base, incluses dans le tarif horaire des opérateurs européens en Europe.`;
+  return ` Équipage : ${c.nights} nuit${c.nights > 1 ? 's' : ''} hors base × ${money(c.perNight)} (${c.region}, ${CREW_NIGHTS.source.label}).`;
+}
+
+function checksNote(e) {
+  return e.checks?.length ? ` À vérifier : ${e.checks.join(' ; ')}.` : '';
 }
 
 function positioningNote(e, money) {
@@ -340,15 +492,18 @@ function estimateTripNote(e, money) {
     const f = e.fees || {};
     const own = (f.detail || []).filter(d => !d.ref);
     let feeTxt = own.length ? ` Redevances d'après les grilles publiées : ${own.map(d => `${d.airport} ${money(d.amount)}`).join(', ')}.` : '';
-    if (f.missing?.length) feeTxt += f.reference != null
-      ? ` Pour ${f.missing.join(', ')} (pas de grille dans l'annuaire) : ${money(f.reference)} par escale, moyenne des barèmes publiés (${f.referenceFrom.join(', ')}) ; à confirmer avec le FBO.`
-      : ` Redevances non publiées pour ${f.missing.join(', ')} : à demander au FBO.`;
+    const byCountry = (f.detail || []).filter(d => d.country);
+    if (byCountry.length) feeTxt += ` ${byCountry.map(d => `${d.airport} ${money(d.amount)}`).join(', ')} : moyenne des grilles du même pays (${[...new Set(byCountry.flatMap(d => d.from))].join(', ')}) ; à confirmer avec le FBO.`;
+    const world = (f.missing || []).filter(c => !byCountry.some(d => d.airport === c));
+    if (world.length) feeTxt += f.reference != null
+      ? ` Pour ${world.join(', ')} (pas de grille dans l'annuaire ni dans le pays) : ${money(f.reference)} par escale, moyenne des barèmes publiés (${f.referenceFrom.join(', ')}) ; à confirmer avec le FBO.`
+      : ` Redevances non publiées pour ${world.join(', ')} : à demander au FBO.`;
     const pax = e.paxCount ? `${e.paxCount} passager${e.paxCount > 1 ? 's' : ''}${e.paxAssumed ? ' (capacité de l’appareil, nombre de passagers non précisé)' : ''}` : '';
     const tx = e.taxes?.detail?.length
       ? ` Taxes passagers : taxe de solidarité aviation d'affaires au départ de France (${e.taxes.detail.map(d => `${d.from}→${d.to} ${d.band}`).join(', ')}), ${pax}.`
       : e.taxes ? ` Taxes passagers : pas de taxe de solidarité (aucun départ de France)${e.fees?.pax ? ', redevances passagers des grilles publiées seulement' : ''} ; taxes locales à confirmer.` : '';
     const cat = e.catering?.total ? ` Restauration : ${money(e.catering.perPax)} par passager et par vol (forfait indicatif, modifiable dans Paramètres), ${pax}.` : '';
-    return `Tarif indicatif : environ ${h} h × ${money(e.perHour)}/h (${e.sourceLabel}, hors taxes et redevances ; minimum facturable habituel de 2 à 3 h par jour).${feeTxt}${tx}${cat} À confirmer avec la cotation de l'opérateur.`;
+    return `Tarif indicatif : environ ${h} h × ${money(e.perHour)}/h (${e.sourceLabel}, hors taxes et redevances).${feeTxt}${tx}${cat} À confirmer avec la cotation de l'opérateur.`;
   }
   if (e.source === 'market') return `Tarif indicatif : environ ${h} h × ${money(e.perHour)}/h, milieu de la fourchette de la catégorie (${e.sourceLabel}). À confirmer avec la cotation de l'opérateur.`;
   return `Estimation automatique : environ ${h} h de vol × ${money(e.perHour)}/h, médiane de ${e.count} prix d'opérateur pour ${e.basis}. Montants modifiables.`;

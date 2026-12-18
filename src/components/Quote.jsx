@@ -61,7 +61,9 @@ export function quoteEstimate(q, data) {
   const pax = Math.max(Number(q.passengers) || 0, ...(q.legs || []).map(l => Number(l.pax) || 0));
   const trip = legs.length ? legs : routeLegs(q.route);
   const b = quoteBase(q, data, trip[0]?.[0], type?.key);
-  return estimateFlight(data, { opAircraftId: opAc?.id, operatorId: q.operatorId || opAc?.operatorId, typeKey: type?.key }, trip, q.currency || 'EUR', { pax, base: b.airport, baseFrom: b.from });
+  const dates = (q.legs || []).map(l => l.date).filter(Boolean);
+  if (!dates.length && q.flightDate) dates.push(q.flightDate);
+  return estimateFlight(data, { opAircraftId: opAc?.id, operatorId: q.operatorId || opAc?.operatorId, typeKey: type?.key }, trip, q.currency || 'EUR', { pax, base: b.airport, baseFrom: b.from, dates });
 }
 
 // Base of the aircraft for the positioning: the one typed on the quote, else the operator's base,
@@ -95,7 +97,7 @@ export function QuoteEditor({ initial, onClose, onSaved = onClose }) {
     // A new quote without prices starts with the automatic estimate (ABDEL, 0.24.0).
     if (!q0.id && !quoteLinesTotal(q0) && !q0.estimate) {
       const e = quoteEstimate(q0, data);
-      if (e?.total) return { ...q0, lines: linesFromEstimate(e), estimate: e };
+      if (e?.total) return { ...q0, lines: linesFromEstimate(e), estimate: e, ...withCommission(q0, e) };
       if (e) return { ...q0, estimate: e };
     }
     // A quote estimated before 0.29.0 only had the aircraft line: its empty fee, tax and catering lines
@@ -118,7 +120,7 @@ export function QuoteEditor({ initial, onClose, onSaved = onClose }) {
   const reestimate = () => {
     const e = quoteEstimate(q, data);
     if (!e) return notify('Trajet introuvable : indiquez des aéroports connus (ex. « Dakar (GOBD) – Paris (LFPB) »).');
-    setQ(o => ({ ...o, estimate: e, ...(e.total ? { lines: linesFromEstimate(e) } : {}) }));
+    setQ(o => ({ ...o, estimate: e, ...(e.total ? { lines: linesFromEstimate(e), ...withCommission(o, e) } : {}) }));
     if (!e.total) notify('Choisissez l’appareil (type connu) pour estimer le prix : aucun tarif enregistré ni public pour cet appareil.');
   };
   // Changing the passenger count updates the fee, tax and catering lines that still hold the estimate
@@ -333,6 +335,9 @@ function CotationFields({ q, set }) {
 }
 
 // Positioning of an estimate at the hourly rate already used on the quote.
+// The commission of the pricing rules (Réglages → Règles de cotation) fills an empty commission only.
+export const withCommission = (q, e) => e?.commission && !(Number(q.commission) > 0) ? { commission: e.commission } : {};
+
 function positioningOf(e, perHour) {
   const p = e.positioning;
   return p ? { ...p, perHour, amount: Math.round(p.hours * perHour) } : null;

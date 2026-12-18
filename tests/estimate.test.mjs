@@ -145,3 +145,68 @@ test('positionnement sans opérateur choisi : base la plus proche d’un opérat
   assert.equal(n.match, 'type');
   assert.equal(nearestOperatorBase(data, null, 'xls'), null);
 });
+
+// Règles de cotation sur la méthode FL3XX (0.44.0).
+import { pricingRules, parsePeriods, inPeak, tripDays, crewNights, feasibility, legHours, estimateTotal, linesFromEstimate, CREW_LABEL, positioning } from '../src/lib/estimate.js';
+
+test('FL3XX : minimum par étape avec passagers', () => {
+  const data = { settings: { rates, pricing: { dailyMinH: 0 } }, opAircraft: [], deals: [], quotes: [] };
+  const short = [[findAirport('LFPB'), findAirport('LFPO')]];
+  const e = estimateFlight(data, { typeKey: 'xls' }, short, 'EUR');
+  assert.ok(e.hours < 1);
+  assert.equal(e.billedHours, 1);
+  assert.equal(e.minimums.shortLegs, 1);
+  assert.equal(e.total, e.perHour);
+});
+
+test('FL3XX : minimum journalier moyenné sur les jours du voyage', () => {
+  assert.deepEqual(tripDays(['2027-01-10', '2027-01-13']), { days: 4, nights: 3, known: true });
+  assert.equal(tripDays([]).days, 1);
+  const data = { settings: { rates, pricing: { minPaxLegH: 0, dailyMinH: 2 } }, opAircraft: [], deals: [], quotes: [] };
+  const ar = [[findAirport('LFPB'), findAirport('LSGG')], [findAirport('LSGG'), findAirport('LFPB')]];
+  const e = estimateFlight(data, { typeKey: 'xls' }, ar, 'EUR', { dates: ['2027-01-10', '2027-01-13'] });
+  assert.equal(e.billedHours, 8);
+  assert.ok(e.minimums.dailyShort > 0);
+  const sameDay = estimateFlight(data, { typeKey: 'xls' }, ar, 'EUR', { dates: ['2027-01-10', '2027-01-10'] });
+  assert.equal(sameDay.billedHours, Math.max(2, sameDay.hours));
+});
+
+test('FL3XX : minimum par étape de positionnement', () => {
+  const ferry = positioning([[findAirport('LFPO'), findAirport('LSGG')]], findAirport('LFPB'), TYPE_BY_KEY.xls, 1000, 1);
+  assert.equal(ferry.legs.length, 2);
+  assert.ok(ferry.hours >= 2);
+});
+
+test('FL3XX : haute saison, minimum par réservation, commission', () => {
+  assert.deepEqual(parsePeriods('07-01/08-31, 12-20/01-03'), [['07-01', '08-31'], ['12-20', '01-03']]);
+  const p = parsePeriods('12-20/01-03');
+  assert.ok(inPeak('2027-01-02', p) && inPeak('2026-12-25', p) && !inPeak('2027-02-01', p));
+  const data = { settings: { rates, pricing: { peakPct: 10, minBooking: 50000, commissionPct: 5 } }, opAircraft: [], deals: [], quotes: [] };
+  const e = estimateFlight(data, { typeKey: 'xls' }, legs, 'EUR', { dates: ['2027-07-14'] });
+  assert.equal(e.peak.pct, 10);
+  assert.ok(e.floor.amount > 0);
+  assert.equal(estimateTotal(e), 50000);
+  assert.equal(e.commission, 2500);
+  assert.equal(pricingRules({}).minPaxLegH, 1);
+});
+
+test('FL3XX : nuitées équipage hors Europe, incluses en Europe', () => {
+  const data = { settings: { rates } };
+  const afr = [[findAirport('GOBD'), findAirport('DIAP')]];
+  const c = crewNights(data, afr, TYPE_BY_KEY.xls, 2, 'USD');
+  assert.equal(c.perNight, 750);
+  assert.equal(c.total, 1500);
+  assert.ok(crewNights(data, legs, TYPE_BY_KEY.xls, 2, 'EUR').included);
+  assert.equal(crewNights(data, afr, TYPE_BY_KEY.xls, 0, 'EUR'), null);
+  const full = { settings: { rates }, opAircraft: [], deals: [], quotes: [] };
+  const e = estimateFlight(full, { typeKey: 'xls' }, [...afr, [afr[0][1], afr[0][0]]], 'EUR', { dates: ['2027-03-01', '2027-03-03'] });
+  assert.ok(linesFromEstimate(e).some(l => l.label === CREW_LABEL && l.amount > 0));
+});
+
+test('FL3XX : contrôles de faisabilité (autonomie, sièges)', () => {
+  const long = [[findAirport('LFPB'), findAirport('KTEB')]];
+  assert.ok(feasibility(long, TYPE_BY_KEY.cj3, 4)[0].includes('escale technique'));
+  assert.ok(feasibility(legs, TYPE_BY_KEY.cj3, 20).some(x => x.includes('sièges')));
+  assert.equal(feasibility(legs, TYPE_BY_KEY.xls, 4).length, 0);
+  assert.equal(legHours(legs, TYPE_BY_KEY.xls).length, 1);
+});

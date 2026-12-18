@@ -201,7 +201,7 @@ export function convertQuote(q, to, rates) {
 }
 
 // Money fields of an estimate (lib/estimate.js), converted with `cv`; hours, counts and texts are kept.
-const ESTIMATE_MONEY = new Set(['perHour', 'total', 'pax', 'amount', 'reference', 'perPax']);
+const ESTIMATE_MONEY = new Set(['perHour', 'total', 'pax', 'amount', 'reference', 'perPax', 'perNight', 'commission', 'minBooking']);
 const ESTIMATE_KEEP = new Set(['taxes.pax', 'catering.pax']);
 function convertEstimate(e, cv, path = '') {
   if (Array.isArray(e)) return e.map(x => convertEstimate(x, cv, path));

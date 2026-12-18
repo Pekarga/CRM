@@ -6,7 +6,7 @@ import { today, formatDate, CIVILITIES } from '../lib/domain.js';
 import { matchAircraft, suggestAirports, airportLabel, RANGE_MARGIN, filterResults, filterChoices, NO_FILTERS } from '../lib/search.js';
 import { EMPTY_REQUEST, validateRequest, buildRequest, findClient, clientOptions, fillFromClient, requestClient, legLines, legFrom, allLegs, legPax, maxPax } from '../lib/request.js';
 import { ModelCard } from './Fleet.jsx';
-import { QuoteEditor } from '../components/Quote.jsx';
+import { QuoteEditor, quoteBase } from '../components/Quote.jsx';
 import { SearchSelect } from '../components/SearchSelect.jsx';
 import { estimateFlight, linesFromEstimate } from '../lib/estimate.js';
 
@@ -152,7 +152,9 @@ export default function QuoteSearch() {
   const makeQuote = async r => {
     const clientId = await ensureClient();
     const currency = data.settings.displayCurrency;
-    const estimate = estimateFlight(data, { opAircraftId: r.aircraft.id, operatorId: r.op.id, typeKey: r.aircraft.typeKey }, tripLegs(), currency, { pax });
+    // Positioning from the operator's base (else the closest operator base with this type), as in the quote editor.
+    const b = quoteBase({ operatorId: r.op.id, opAircraftId: r.aircraft.id }, data, tripLegs()[0]?.[0], r.aircraft.typeKey);
+    const estimate = estimateFlight(data, { opAircraftId: r.aircraft.id, operatorId: r.op.id, typeKey: r.aircraft.typeKey }, tripLegs(), currency, { pax, base: b.airport, baseFrom: b.from, dates: allLegs(f).map(l => l.date).filter(Boolean) });
     setQuote({
     date: today(), validityDays: 7, currency: data.settings.displayCurrency, status: 'Devis',
     dealId: saved?.dealId, clientId,
@@ -166,6 +168,7 @@ export default function QuoteSearch() {
     })(),
     notes: [isMulti && `Multi-destinations : ${legLines(f).join(' ; ')}.`, isReturn && `Aller-retour${f.returnDate ? ', retour le ' + formatDate(f.returnDate, true) : ''}.`, f.catering && 'Catering à bord inclus.'].filter(Boolean).join(' '),
     lines: linesFromEstimate(estimate),
+    ...(estimate?.commission ? { commission: estimate.commission } : {}),
     estimate: estimate || undefined
   });
   };
